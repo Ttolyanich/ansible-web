@@ -133,8 +133,23 @@ class User(UserMixin, db.Model):
         return self.role in ("admin", "windows_admin", "operator")
 
     @property
+    def is_zone_admin(self) -> bool:
+        return self.role in ("admin", "linux_admin", "windows_admin")
+
+    @property
     def can_create_playbooks(self) -> bool:
         return self.role in ("admin", "linux_admin", "windows_admin")
+
+    def can_edit_host(self, os_type: str) -> bool:
+        """Only global admin or OS-zone admin can create/modify host inventory settings."""
+        if self.is_admin:
+            return True
+        os_clean = (os_type or "linux").lower()
+        if self.role == "linux_admin":
+            return os_clean in ("linux", "unknown")
+        if self.role == "windows_admin":
+            return os_clean == "windows"
+        return False
 
     def can_run_on_os(self, os_type: str) -> bool:
         """Check if user has permission to perform actions on host with given OS."""

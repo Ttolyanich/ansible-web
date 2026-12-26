@@ -15,10 +15,12 @@
         </div>
 
         <div class="flex items-center gap-2 w-full sm:w-auto flex-wrap">
+            {% if current_user.is_admin %}
             <button type="button" onclick="openCleanupModal()" class="flex-1 sm:flex-initial app-btn-danger-soft px-3.5 py-2 text-xs font-semibold rounded-lg inline-flex items-center justify-center gap-1.5 cursor-pointer">
                 <i class="fa-solid fa-broom"></i>
                 <span>Очистка истории</span>
             </button>
+            {% endif %}
             <a href="{{ url_for('tasks_view') }}" class="flex-1 sm:flex-initial app-btn-secondary px-3.5 py-2 text-xs font-semibold rounded-lg inline-flex items-center justify-center gap-1.5">
                 <i class="fa-solid fa-rotate-right"></i>
                 <span>Обновить</span>
@@ -90,7 +92,7 @@
                                 <a href="{{ url_for('task_detail', task_id=task.id) }}" class="app-btn-secondary px-2.5 py-1 rounded-md text-xs font-medium">
                                     Подробнее
                                 </a>
-                                {% if task.status not in ('running', 'pending') %}
+                                {% if current_user.is_admin and task.status not in ('running', 'pending') %}
                                 <form action="{{ url_for('delete_task_view', task_id=task.id) }}" method="POST"
                                       data-confirm="Удалить задачу #{{ task.id }} и её лог из истории?"
                                       data-confirm-title="Удалить задачу?"

@@ -24,11 +24,14 @@
         </div>
 
         <div class="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full lg:w-auto">
+            {% if current_user.can_edit_host('linux') %}
             <button type="button" onclick="openOnboardModal()" class="col-span-2 sm:col-span-1 app-btn-primary px-4 py-2 text-xs sm:text-[13px] font-semibold rounded-lg inline-flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap">
                 <i class="fa-solid fa-plus"></i>
                 <span>Добавить хост</span>
             </button>
+            {% endif %}
 
+            {% if not current_user.is_read_only %}
             <form action="{{ url_for('run_ping_all') }}" method="POST"
                   data-confirm="Запустить проверку доступности всех активных серверов через Ansible? Спецоборудование (iDRAC, NAS, ИБП) будет пропущено."
                   data-confirm-title="Запустить SSH Ping?"
@@ -39,18 +42,23 @@
                     <span>SSH Ping</span>
                 </button>
             </form>
+            {% endif %}
 
+            {% if current_user.is_zone_admin %}
             <form action="{{ url_for('sync_zabbix_now') }}" method="POST" class="w-full sm:w-auto">
                 <button type="submit" class="w-full app-btn-secondary px-3.5 py-2 text-xs sm:text-[13px] font-medium rounded-lg inline-flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap">
                     <i class="fa-solid fa-arrows-rotate text-blue-400"></i>
                     <span>Zabbix Sync</span>
                 </button>
             </form>
+            {% endif %}
 
+            {% if not current_user.is_read_only %}
             <a href="{{ url_for('user_ops_view') }}" class="col-span-2 sm:col-span-1 app-btn-secondary px-3.5 py-2 text-xs sm:text-[13px] font-medium rounded-lg inline-flex items-center justify-center gap-2 whitespace-nowrap">
                 <i class="fa-solid fa-user-shield text-slate-400"></i>
                 <span>Учётные записи</span>
             </a>
+            {% endif %}
         </div>
     </div>
 

@@ -181,24 +181,26 @@
     - name: Write exact zabbix_agent2.conf and start service
       ansible.builtin.raw: |
         mkdir -p /etc/zabbix/zabbix_agent2.d/plugins.d /run/zabbix /var/log/zabbix 2>/dev/null || true
+        Z_HOST="$(echo "{{ target_hostname | b64encode }}" | base64 -d | tr -d '\r\n')"
+        Z_SRV="$(echo "{{ zabbix_srv | b64encode }}" | base64 -d | tr -d '\r\n')"
 
-        cat << 'EOF' > /etc/zabbix/zabbix_agent2.conf
-        PidFile=/run/zabbix/zabbix_agent2.pid
-        LogFile=/var/log/zabbix/zabbix_agent2.log
-        LogFileSize=0
-        Server={{ zabbix_srv }}
-        ServerActive={{ zabbix_srv }}
-        Hostname={{ target_hostname }}
-        ControlSocket=/run/zabbix/agent.sock
-        Include=./zabbix_agent2.d/plugins.d/*.conf
-        Include=/etc/zabbix/zabbix_agent2.d/*.conf
-        EOF
+        printf '%s\n' \
+          'PidFile=/run/zabbix/zabbix_agent2.pid' \
+          'LogFile=/var/log/zabbix/zabbix_agent2.log' \
+          'LogFileSize=0' \
+          "Server=${Z_SRV}" \
+          "ServerActive=${Z_SRV}" \
+          "Hostname=${Z_HOST}" \
+          'ControlSocket=/run/zabbix/agent.sock' \
+          'Include=./zabbix_agent2.d/plugins.d/*.conf' \
+          'Include=/etc/zabbix/zabbix_agent2.d/*.conf' \
+          > /etc/zabbix/zabbix_agent2.conf
 
         # If zabbix-agent (v1) was installed instead of v2, also update agentd.conf
         if [ -f /etc/zabbix/zabbix_agentd.conf ]; then
-          sed -i 's/^Server=.*/Server={{ zabbix_srv }}/' /etc/zabbix/zabbix_agentd.conf 2>/dev/null || true
-          sed -i 's/^ServerActive=.*/ServerActive={{ zabbix_srv }}/' /etc/zabbix/zabbix_agentd.conf 2>/dev/null || true
-          sed -i 's/^Hostname=.*/Hostname={{ target_hostname }}/' /etc/zabbix/zabbix_agentd.conf 2>/dev/null || true
+          sed -i "s|^Server=.*|Server=${Z_SRV}|" /etc/zabbix/zabbix_agentd.conf 2>/dev/null || true
+          sed -i "s|^ServerActive=.*|ServerActive=${Z_SRV}|" /etc/zabbix/zabbix_agentd.conf 2>/dev/null || true
+          sed -i "s|^Hostname=.*|Hostname=${Z_HOST}|" /etc/zabbix/zabbix_agentd.conf 2>/dev/null || true
         fi
 
         chown -R zabbix:zabbix /var/log/zabbix /run/zabbix 2>/dev/null || true

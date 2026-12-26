@@ -12,11 +12,13 @@
         </div>
 
         <div class="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full md:w-auto">
-            {% if not current_user.is_auditor %}
+            {% if current_user.is_zone_admin %}
+            {% if current_user.can_edit_host('linux') %}
             <button type="button" onclick="openOnboardModal()" class="col-span-2 sm:col-span-1 app-btn-primary px-4 py-2 text-xs sm:text-[13px] font-semibold rounded-lg inline-flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap">
                 <i class="fa-solid fa-rocket"></i>
                 <span>Онбординг хоста</span>
             </button>
+            {% endif %}
             <button type="button" onclick="openCreateHostModal()" class="app-btn-secondary px-3.5 py-2 text-xs sm:text-[13px] font-medium rounded-lg inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap">
                 <i class="fa-solid fa-plus"></i>
                 <span>Вручную</span>
@@ -27,7 +29,7 @@
                     <span>Zabbix Sync</span>
                 </button>
             </form>
-            {% else %}
+            {% elif current_user.is_auditor %}
             <div class="col-span-2 px-3.5 py-2 app-card-subtle text-slate-400 text-xs inline-flex items-center gap-2">
                 <i class="fa-solid fa-lock"></i>
                 <span>Режим аудитора: изменения и пакетные операции отключены</span>
@@ -170,6 +172,7 @@
                 <i class="fa-solid fa-user-gear text-purple-400"></i>
                 <span>Учётные записи</span>
             </button>
+            {% if current_user.is_zone_admin %}
             <button type="button" onclick="openAssignTagModal()" class="app-btn-secondary px-3 py-1.5 text-xs font-semibold rounded-lg inline-flex items-center gap-1.5 cursor-pointer">
                 <i class="fa-solid fa-tags text-blue-400"></i>
                 <span>Метки</span>
@@ -188,6 +191,7 @@
                 <i class="fa-solid fa-ban text-slate-400"></i>
                 <span>В оборудование</span>
             </button>
+            {% endif %}
             {% endif %}
         </div>
     </div>

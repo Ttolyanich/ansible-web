@@ -811,6 +811,159 @@ def test_host_onboarding():
 
     print("  [OK] Host onboarding endpoint successfully created host, linked profile and dispatched task.")
 
+def test_security_hardening_and_rbac_matrix():
+    print("\n--- 16. Testing Security Hardening & Full RBAC Matrix ---")
+    from app import (
+        app, db, is_valid_hostname, is_valid_host_address, is_valid_timezone,
+        is_safe_redirect_url, validate_playbook_safety
+    )
+    from models import User, Host, CustomGroup, TaskJob
+
+    # 1. Input & Redirect Validators
+    assert is_valid_hostname("srv-app01.itsg.kz") is True
+    assert is_valid_hostname("bad'; rm -rf /") is False
+    assert is_valid_hostname("host\nEOF\nid") is False
+    assert is_valid_hostname("EOF") is False
+    assert is_valid_host_address("10.127.8.63") is True
+    assert is_valid_host_address("10.127.8.63;id") is False
+    assert is_valid_timezone("Asia/Almaty") is True
+    assert is_valid_timezone("Asia/Almaty;id") is False
+    assert is_safe_redirect_url("/hosts") is True
+    assert is_safe_redirect_url("/tasks/12?tab=all") is True
+    assert is_safe_redirect_url("https://evil.example/phish") is False
+    assert is_safe_redirect_url("//evil.example") is False
+
+    # 2. Playbook controller-side RCE prevention for zone admins
+    safe_pb = "- name: ok\n  hosts: all\n  tasks:\n    - ansible.builtin.debug:\n        msg: hi\n"
+    assert validate_playbook_safety(safe_pb, is_global_admin=False)[0] is True
+    for bad_pb in [
+        "- name: rce1\n  hosts: localhost\n  tasks: []\n",
+        "- name: rce2\n  hosts: all\n  connection: local\n  tasks: []\n",
+        "- name: rce3\n  hosts: all\n  tasks:\n    - local_action: shell id\n",
+        "- name: rce4\n  hosts: all\n  tasks:\n    - name: x\n      delegate_to: localhost\n      raw: id\n",
+        "- name: rce5\n  hosts: all\n  tasks:\n    - debug:\n        msg: \"{{ lookup('pipe', 'cat /etc/passwd') }}\"\n",
+    ]:
+        ok, msg = validate_playbook_safety(bad_pb, is_global_admin=False)
+        assert not ok, f"Unsafe playbook should be rejected for zone admin: {bad_pb}"
+    print("  [OK] Hostname, IP, timezone, redirect & playbook RCE validators verified.")
+
+    # 3. Full RBAC enforcement tests on endpoints
+    with app.app_context():
+        app.config["WTF_CSRF_ENABLED"] = False
+
+        def _ensure_user(uname, role):
+            u = User.query.filter_by(username=uname).first()
+            if not u:
+                u = User(username=uname, role=role)
+                u.set_password("TestPass123!")
+                db.session.add(u)
+                db.session.commit()
+            return u
+
+        u_auditor = _ensure_user("sec_test_auditor", "auditor")
+        u_operator = _ensure_user("sec_test_operator", "operator")
+        u_linux = _ensure_user("sec_test_linux", "linux_admin")
+        u_win = _ensure_user("sec_test_win", "windows_admin")
+
+        h_lin = Host(zabbix_hostid="sec_lin_1", name="sec-lin-01", ip_address="10.250.0.1", os_type="linux", is_enabled=True)
+        h_win = Host(zabbix_hostid="sec_win_1", name="sec-win-01", ip_address="10.250.0.2", os_type="windows", is_enabled=True)
+        t_job = TaskJob(task_type="ping", summary="sec test task", status="success", target_count=1, success_count=1, failed_count=0, user_id=u_linux.id)
+        db.session.add_all([h_lin, h_win, t_job])
+        db.session.commit()
+
+        try:
+            from flask import g
+
+            # Auditor blocked on ALL mutating endpoints
+            g.pop("_login_user", None)
+            with app.test_client() as client:
+                with client.session_transaction() as sess:
+                    sess["_user_id"] = str(u_auditor.id)
+                    sess["_fresh"] = True
+
+                client.post("/hosts/create", data={"name": "auditor-bad", "ip_address": "10.250.0.99", "os_type": "linux"})
+                assert Host.query.filter_by(name="auditor-bad").first() is None, "Auditor must not create hosts"
+
+                client.post(f"/hosts/{h_lin.id}", data={"ip_address": "10.250.0.88", "os_type": "windows"})
+                db.session.refresh(h_lin)
+                assert h_lin.ip_address == "10.250.0.1" and h_lin.os_type == "linux", "Auditor must not edit hosts"
+
+                client.post(f"/tasks/{t_job.id}/delete")
+                assert db.session.get(TaskJob, t_job.id) is not None, "Auditor must not delete tasks"
+
+                client.post("/tasks/cleanup", data={"mode": "all_completed"})
+                assert db.session.get(TaskJob, t_job.id) is not None, "Auditor must not clean tasks"
+
+            # Operator cannot edit host IP/OS or delete tasks
+            g.pop("_login_user", None)
+            with app.test_client() as client:
+                with client.session_transaction() as sess:
+                    sess["_user_id"] = str(u_operator.id)
+                    sess["_fresh"] = True
+
+                client.post(f"/hosts/{h_lin.id}", data={"ip_address": "10.250.0.77", "os_type": "linux"})
+                db.session.refresh(h_lin)
+                assert h_lin.ip_address == "10.250.0.1", "Operator must not modify host IP"
+
+                client.post(f"/tasks/{t_job.id}/delete")
+                assert db.session.get(TaskJob, t_job.id) is not None, "Operator must not delete tasks"
+
+            # Linux admin CAN edit Linux host, CANNOT edit Windows host or flip OS to windows
+            g.pop("_login_user", None)
+            with app.test_client() as client:
+                with client.session_transaction() as sess:
+                    sess["_user_id"] = str(u_linux.id)
+                    sess["_fresh"] = True
+
+                # Blocked on Windows host
+                client.post(f"/hosts/{h_win.id}", data={"ip_address": "10.250.0.66", "os_type": "linux"})
+                db.session.refresh(h_win)
+                assert h_win.ip_address == "10.250.0.2" and h_win.os_type == "windows", "linux_admin must not edit Windows host"
+
+                # Blocked creating Windows host
+                client.post("/hosts/create", data={"name": "sec-win-bad", "ip_address": "10.250.0.67", "os_type": "windows"})
+                assert Host.query.filter_by(name="sec-win-bad").first() is None, "linux_admin must not create Windows host"
+
+                # Allowed editing own Linux host IP
+                client.post(f"/hosts/{h_lin.id}", data={"ip_address": "10.250.0.11", "os_type": "linux"})
+                db.session.refresh(h_lin)
+                assert h_lin.ip_address == "10.250.0.11", "linux_admin must be able to edit own Linux host"
+
+                # Blocked flipping own Linux host to windows
+                client.post(f"/hosts/{h_lin.id}", data={"ip_address": "10.250.0.11", "os_type": "windows"})
+                db.session.refresh(h_lin)
+                assert h_lin.os_type == "linux", "linux_admin must not flip host OS to windows"
+
+            # Windows admin blocked on Linux onboarding
+            g.pop("_login_user", None)
+            with app.test_client() as client:
+                with client.session_transaction() as sess:
+                    sess["_user_id"] = str(u_win.id)
+                    sess["_fresh"] = True
+
+                client.post("/hosts/onboard", data={"name": "win-bad-onboard", "ip_address": "10.250.0.55"})
+                assert Host.query.filter_by(name="win-bad-onboard").first() is None, "windows_admin must not onboard Linux hosts"
+
+                # Allowed editing own Windows host IP
+                client.post(f"/hosts/{h_win.id}", data={"ip_address": "10.250.0.22", "os_type": "windows"})
+                db.session.refresh(h_win)
+                assert h_win.ip_address == "10.250.0.22", "windows_admin must be able to edit own Windows host"
+
+                # Blocked creating Linux host
+                client.post("/hosts/create", data={"name": "sec-lin-bad", "ip_address": "10.250.0.68", "os_type": "linux"})
+                assert Host.query.filter_by(name="sec-lin-bad").first() is None, "windows_admin must not create Linux host"
+
+            g.pop("_login_user", None)
+            print("  [OK] Strict RBAC & OS-zone isolation verified for auditor, operator, linux_admin, windows_admin.")
+        finally:
+            db.session.delete(t_job)
+            db.session.delete(h_lin)
+            db.session.delete(h_win)
+            for u in (u_auditor, u_operator, u_linux, u_win):
+                db.session.delete(u)
+            db.session.commit()
+
+
 if __name__ == "__main__":
     try:
         test_syntax()
@@ -828,6 +981,7 @@ if __name__ == "__main__":
         test_ldap_and_auth_features()
         test_batch_credential_assignment()
         test_host_onboarding()
+        test_security_hardening_and_rbac_matrix()
         print("\n==========================================")
         print(">>> ALL SYSTEM TESTS PASSED SUCCESSFULLY! <<<")
         print("==========================================")

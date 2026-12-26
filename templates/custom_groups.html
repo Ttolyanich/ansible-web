@@ -13,6 +13,7 @@
             <p class="text-xs text-slate-400 mt-0.5">Пользовательские группы (независимые от Zabbix) для точечной фильтрации и исключения серверов из сценариев</p>
         </div>
 
+        {% if current_user.is_zone_admin %}
         <div class="flex items-center gap-2">
             <form action="{{ url_for('trigger_auto_tag_dc') }}" method="POST" class="inline">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -27,6 +28,7 @@
                 <span>Создать группу</span>
             </button>
         </div>
+        {% endif %}
     </div>
 
     <!-- Groups Grid -->

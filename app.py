@@ -10,9 +10,11 @@ from functools import wraps
 import yaml
 from sqlalchemy import text, event, case, inspect
 from sqlalchemy.orm import joinedload
+from urllib.parse import urlparse
 from flask import Flask, render_template, request, redirect, url_for, flash, jsonify, abort, send_from_directory
 from flask_login import LoginManager, login_user, logout_user, login_required, current_user
 from flask_wtf.csrf import CSRFProtect
+from werkzeug.middleware.proxy_fix import ProxyFix
 from dotenv import load_dotenv
 from apscheduler.schedulers.background import BackgroundScheduler
 
@@ -44,10 +46,89 @@ enable_openssl_legacy_provider()
 
 # Strict POSIX username validation: starts with letter, 2-32 chars
 USERNAME_REGEX = re.compile(r"^[a-zA-Z][a-zA-Z0-9._-]{1,31}$")
+HOSTNAME_REGEX = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$")
+HOST_ADDR_REGEX = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9.:_-]{0,127}$")
+TIMEZONE_REGEX = re.compile(r"^[A-Za-z0-9_/+.-]{1,64}$")
 
 def is_valid_username(username: str) -> bool:
     """Validate username according to strict security policy (no purely numeric or dangerous usernames)."""
     return bool(username and USERNAME_REGEX.match(username))
+
+def is_valid_hostname(hostname: str) -> bool:
+    """Validate hostname strictly to prevent shell/sed/heredoc injection."""
+    return bool(hostname and HOSTNAME_REGEX.match(hostname) and hostname.upper() != "EOF")
+
+def is_valid_host_address(addr: str) -> bool:
+    """Validate IP/FQDN host address to prevent inventory or shell injection."""
+    return bool(addr and HOST_ADDR_REGEX.match(addr))
+
+def is_valid_timezone(tz: str) -> bool:
+    """Validate timezone string safely."""
+    return bool(tz and TIMEZONE_REGEX.match(tz) and ".." not in tz)
+
+def is_safe_redirect_url(target: str) -> bool:
+    """Ensure redirect target is strictly a relative local path (prevents Open Redirect)."""
+    if not target:
+        return False
+    target = target.strip()
+    if not target.startswith("/") or target.startswith("//") or target.startswith("/\\"):
+        return False
+    parsed = urlparse(target)
+    return parsed.scheme == "" and parsed.netloc == ""
+
+FORBIDDEN_PLAYBOOK_KEYS = {
+    "local_action", "delegate_to", "delegate_facts",
+    "import_playbook", "include", "vars_files", "vars_prompt",
+}
+LOCAL_EXEC_EXPR_REGEX = re.compile(
+    r"(?:\b(?:lookup|query|q)\s*\(|\bansible_connection\s*[:=]\s*['\"]?local\b|\bconnection\s*:\s*['\"]?local\b|\bdelegate_to\s*:\s*['\"]?(?:localhost|127\.0\.0\.1|::1)\b)",
+    re.IGNORECASE,
+)
+
+def validate_playbook_safety(yaml_content: str, is_global_admin: bool = False) -> tuple[bool, str]:
+    """
+    Validate YAML syntax and block controller-side RCE primitives for non-global-admin roles
+    (linux_admin, windows_admin) so custom playbooks can only run on remote managed hosts.
+    """
+    try:
+        parsed = yaml.safe_load(yaml_content)
+    except Exception as e:
+        return False, f"Ошибка синтаксиса YAML: {e}"
+
+    if is_global_admin:
+        return True, ""
+
+    if LOCAL_EXEC_EXPR_REGEX.search(yaml_content or ""):
+        return False, "Запрещено политикой безопасности: локальные вызовы на контроллере (lookup/query/connection: local/delegate_to localhost) доступны только глобальному администратору."
+
+    def _walk(node):
+        if isinstance(node, dict):
+            for k, v in node.items():
+                kl = str(k).strip().lower()
+                if kl in FORBIDDEN_PLAYBOOK_KEYS:
+                    return False, f"Директива '{k}' запрещена для вашей роли (риск выполнения на сервере контроллера)."
+                if kl in ("connection", "transport"):
+                    vs = str(v).strip().lower()
+                    if "local" in vs or vs not in ("ssh", "smart", "winrm", "psrp", "paramiko"):
+                        return False, f"Недопустимый тип подключения '{k}: {v}' для вашей роли."
+                if kl == "hosts":
+                    vs = str(v).strip().lower()
+                    if any(tok in vs for tok in ("localhost", "127.0.0.1", "::1")):
+                        return False, "Запуск плейбуков на 'localhost' запрещён для вашей роли."
+                ok, err = _walk(v)
+                if not ok:
+                    return False, err
+        elif isinstance(node, list):
+            for item in node:
+                ok, err = _walk(item)
+                if not ok:
+                    return False, err
+        elif isinstance(node, str):
+            if LOCAL_EXEC_EXPR_REGEX.search(node):
+                return False, "Обнаружено запрещённое выражение локального выполнения (lookup/query/local)."
+        return True, ""
+
+    return _walk(parsed)
 
 
 FORBIDDEN_EXTRA_VAR_PREFIXES = ("ansible_", "playbook_dir", "inventory_dir")
@@ -72,6 +153,7 @@ def validate_safe_extra_vars(vars_dict: dict) -> tuple[bool, str]:
 
 
 app = Flask(__name__)
+app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1, x_prefix=1)
 instance_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "instance"))
 os.makedirs(instance_dir, exist_ok=True)
 
@@ -114,6 +196,22 @@ elif db_url.startswith("sqlite:///") and not db_url.startswith("sqlite:////") an
 
 app.config["SQLALCHEMY_DATABASE_URI"] = db_url
 app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
+app.config["SESSION_COOKIE_HTTPONLY"] = True
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+if os.getenv("SESSION_COOKIE_SECURE", "").strip().lower() in ("1", "true", "yes"):
+    app.config["SESSION_COOKIE_SECURE"] = True
+
+@app.after_request
+def _harden_response_cookies(response):
+    if request.is_secure:
+        cookies = response.headers.getlist("Set-Cookie")
+        if cookies:
+            response.headers.pop("Set-Cookie", None)
+            for cookie in cookies:
+                if "secure" not in cookie.lower():
+                    cookie = f"{cookie}; Secure"
+                response.headers.add("Set-Cookie", cookie)
+    return response
 
 db.init_app(app)
 
@@ -181,6 +279,18 @@ def write_required(f):
             return redirect(url_for("login"))
         if current_user.is_read_only:
             flash("У вас роль Аудитора (только чтение). Запуск сценариев и изменение данных запрещены.", "warning")
+            return redirect(request.referrer or url_for("dashboard"))
+        return f(*args, **kwargs)
+    return decorated_function
+
+def zone_admin_required(f):
+    """Allows global admin and OS-zone admins (linux_admin, windows_admin); denies operator & auditor."""
+    @wraps(f)
+    def decorated_function(*args, **kwargs):
+        if not current_user.is_authenticated:
+            return redirect(url_for("login"))
+        if not current_user.is_zone_admin:
+            flash("Недостаточно прав: изменение хостов и структуры доступно только администраторам.", "danger")
             return redirect(request.referrer or url_for("dashboard"))
         return f(*args, **kwargs)
     return decorated_function
@@ -590,7 +700,8 @@ def login():
     if request.method == "POST":
         username = request.form.get("username", "").strip()
         password = request.form.get("password", "").strip()
-        client_ip = request.headers.get("X-Forwarded-For", request.remote_addr or "127.0.0.1").split(",")[0].strip()
+        # Use ProxyFix-resolved remote_addr (prevents X-Forwarded-For spoofing bypass of rate limiter)
+        client_ip = (request.remote_addr or "127.0.0.1").strip()
         rate_key = f"{client_ip}:{username.lower()}"
 
         if not username or not password:
@@ -621,6 +732,8 @@ def login():
 
             flash(f"Добро пожаловать, {local_user.display_label}!", "success")
             next_page = request.args.get("next")
+            if not is_safe_redirect_url(next_page):
+                next_page = None
             return redirect(next_page or url_for("dashboard"))
 
         # 2. Если включена авторизация через Active Directory / LDAP - проверяем в домене
@@ -643,6 +756,9 @@ def login():
                         is_active=True
                     )
                     db.session.add(db_user)
+                elif db_user.auth_source == 'local':
+                    flash("Конфликт учетной записи: локальный аккаунт с таким логином защищен от перезаписи через LDAP.", "danger")
+                    return render_template("login.html")
                 else:
                     db_user.auth_source = 'ldap'
                     db_user.display_name = display_name
@@ -667,6 +783,8 @@ def login():
 
                 flash(f"Добро пожаловать, {db_user.display_label}!", "success")
                 next_page = request.args.get("next")
+                if not is_safe_redirect_url(next_page):
+                    next_page = None
                 return redirect(next_page or url_for("dashboard"))
             else:
                 register_failed_login(rate_key)
@@ -855,12 +973,14 @@ def hosts_view():
 
 @app.route("/hosts/create", methods=["POST"])
 @login_required
+@write_required
+@zone_admin_required
 def create_host_manual():
     import time
     name = request.form.get("name", "").strip()
     ip_address = request.form.get("ip_address", "").strip()
     raw_port = request.form.get("ssh_port", "").strip()
-    os_type = request.form.get("os_type", "linux").strip()
+    os_type = request.form.get("os_type", "linux").strip().lower()
     group_id = request.form.get("group_id")
     credential_id = request.form.get("credential_id")
     description = request.form.get("description", "").strip()
@@ -870,12 +990,27 @@ def create_host_manual():
         flash("Имя хоста и IP-адрес обязательны для заполнения.", "error")
         return redirect(url_for("hosts_view"))
 
+    if not is_valid_hostname(name):
+        flash("Недопустимое имя хоста. Разрешены латиница, цифры, '.', '_' и '-' (до 128 символов).", "danger")
+        return redirect(url_for("hosts_view"))
+
+    if not is_valid_host_address(ip_address):
+        flash("Недопустимый IP-адрес или FQDN хоста.", "danger")
+        return redirect(url_for("hosts_view"))
+
+    if os_type not in ("linux", "windows", "network", "unknown"):
+        os_type = "linux"
+
+    if not current_user.can_edit_host(os_type):
+        flash(f"Недостаточно прав: ваша роль не может создавать серверы с типом ОС «{os_type}».", "danger")
+        return redirect(url_for("hosts_view"))
+
     existing = Host.query.filter((Host.name == name) | (Host.ip_address == ip_address)).first()
     if existing:
         flash(f"Хост с таким именем или IP уже существует: {existing.name} ({existing.ip_address})", "warning")
         return redirect(url_for("host_detail", host_id=existing.id))
 
-    ssh_port = int(raw_port) if raw_port and raw_port.isdigit() else 22
+    ssh_port = int(raw_port) if raw_port and raw_port.isdigit() and 1 <= int(raw_port) <= 65535 else 22
     manual_hid = f"manual_{int(time.time())}_{name[:8]}"
 
     host = Host(
@@ -926,8 +1061,13 @@ def create_host_manual():
 @app.route("/hosts/onboard", methods=["POST"])
 @login_required
 @write_required
+@zone_admin_required
 def onboard_host_view():
     import time
+    if not current_user.can_edit_host("linux"):
+        flash("Недостаточно прав: онбординг Linux-хостов доступен только глобальному или Linux-администратору.", "danger")
+        return redirect(request.referrer or url_for("dashboard"))
+
     name = request.form.get("name", "").strip()
     ip_address = request.form.get("ip_address", "").strip()
     raw_port = request.form.get("ssh_port", "").strip()
@@ -938,10 +1078,24 @@ def onboard_host_view():
         flash("Имя хоста и IP-адрес обязательны для заполнения.", "danger")
         return redirect(request.referrer or url_for("dashboard"))
 
-    ssh_port = int(raw_port) if raw_port and raw_port.isdigit() else 22
+    if not is_valid_hostname(name):
+        flash("Недопустимое имя хоста. Разрешены только латиница, цифры, '.', '_' и '-' (до 128 символов).", "danger")
+        return redirect(request.referrer or url_for("dashboard"))
 
-    # Find existing or create new Host
+    if not is_valid_host_address(ip_address):
+        flash("Недопустимый IP-адрес или FQDN хоста.", "danger")
+        return redirect(request.referrer or url_for("dashboard"))
+
+    ssh_port = int(raw_port) if raw_port and raw_port.isdigit() and 1 <= int(raw_port) <= 65535 else 22
+
+    # Find existing or create new Host (never overwrite a host outside caller's OS zone)
     host = Host.query.filter((Host.name == name) | (Host.ip_address == ip_address)).first()
+    if host and not current_user.can_edit_host(host.os_type):
+        flash(f"Хост «{host.name}» ({host.os_type}) вне зоны ответственности вашей роли.", "danger")
+        return redirect(request.referrer or url_for("dashboard"))
+    if host and host.name != name and host.ip_address == ip_address:
+        flash(f"IP-адрес {ip_address} уже занят хостом «{host.name}». Измените его в карточке хоста.", "danger")
+        return redirect(url_for("host_detail", host_id=host.id))
     if not host:
         manual_hid = f"onboard_{int(time.time())}_{name[:8]}"
         host = Host(
@@ -1031,6 +1185,8 @@ def onboard_host_view():
 
 @app.route("/hosts/toggle-ignore", methods=["POST"])
 @login_required
+@write_required
+@zone_admin_required
 def toggle_ignore_hosts():
     host_ids = request.form.getlist("host_ids")
     action = request.form.get("ignore_action", "ignore")
@@ -1040,7 +1196,12 @@ def toggle_ignore_hosts():
         flash("Не выбрано ни одного хоста.", "warning")
         return redirect(url_for("hosts_view"))
 
-    hosts = Host.query.filter(Host.id.in_(host_ids)).all()
+    valid_ids = [int(i) for i in host_ids if str(i).isdigit()]
+    hosts = [h for h in Host.query.filter(Host.id.in_(valid_ids)).all() if current_user.can_edit_host(h.os_type)]
+    if not hosts:
+        flash("Нет доступных для вашей роли хостов в выбранном списке.", "danger")
+        return redirect(url_for("hosts_view"))
+
     for h in hosts:
         h.is_ignored = new_val
         h.is_ignored_manually_set = True
@@ -1057,6 +1218,10 @@ def host_detail(host_id):
     credential_profiles = CredentialProfile.query.order_by(CredentialProfile.name).all()
 
     if request.method == "POST":
+        if current_user.is_read_only or not current_user.can_edit_host(host.os_type):
+            flash(f"Недостаточно прав для изменения параметров хоста «{host.name}» ({host.os_type}).", "danger")
+            return redirect(url_for("host_detail", host_id=host.id))
+
         action = request.form.get("action", "save")
         
         if action == "reset_ip":
@@ -1099,6 +1264,9 @@ def host_detail(host_id):
 
         new_ip = request.form.get("ip_address", host.ip_address).strip()
         if new_ip and new_ip != host.ip_address:
+            if not is_valid_host_address(new_ip):
+                flash("Недопустимый IP-адрес или FQDN.", "danger")
+                return redirect(url_for("host_detail", host_id=host.id))
             host.ip_address = new_ip
             host.is_ip_manually_set = True
             host.ip_source = "manual"
@@ -1107,6 +1275,9 @@ def host_detail(host_id):
         raw_port = request.form.get("ssh_port", "").strip()
         if raw_port and raw_port.isdigit():
             new_port = int(raw_port)
+            if not (1 <= new_port <= 65535):
+                flash("SSH порт должен быть в диапазоне 1–65535.", "danger")
+                return redirect(url_for("host_detail", host_id=host.id))
             if host.ssh_port != new_port:
                 host.ssh_port = new_port
                 host.is_ip_manually_set = True
@@ -1117,6 +1288,9 @@ def host_detail(host_id):
 
         new_os = request.form.get("os_type", host.os_type)
         if new_os and new_os != host.os_type:
+            if not current_user.can_edit_host(new_os):
+                flash(f"Недостаточно прав: нельзя перевести хост в зону ОС «{new_os}».", "danger")
+                return redirect(url_for("host_detail", host_id=host.id))
             host.os_type = new_os
             host.is_os_manually_set = True
 
@@ -1154,6 +1328,9 @@ def bootstrap_host_view(host_id):
         return redirect(url_for("host_detail", host_id=host.id))
 
     timezone = request.form.get("timezone", "Asia/Almaty").strip()
+    if not is_valid_timezone(timezone):
+        flash("Недопустимый формат часового пояса.", "danger")
+        return redirect(url_for("host_detail", host_id=host.id))
     install_zabbix = request.form.get("install_zabbix_agent") == "1"
     cred_profile_id = request.form.get("credential_profile_id")
     register_in_zabbix = request.form.get("register_in_zabbix") == "1"
@@ -1433,6 +1610,9 @@ def auto_tag_domain_controllers() -> int:
 @login_required
 def custom_groups_view():
     if request.method == "POST":
+        if current_user.is_read_only or not current_user.is_zone_admin:
+            flash("Недостаточно прав для создания внутренних групп.", "danger")
+            return redirect(url_for("custom_groups_view"))
         name = request.form.get("name", "").strip()
         description = request.form.get("description", "").strip()
         color = request.form.get("color", "blue").strip()
@@ -1455,6 +1635,8 @@ def custom_groups_view():
 
 @app.route("/custom-groups/<int:group_id>/delete", methods=["POST"])
 @login_required
+@write_required
+@zone_admin_required
 def delete_custom_group(group_id):
     cg = db.get_or_404(CustomGroup, group_id)
     if cg.is_system:
@@ -1468,6 +1650,8 @@ def delete_custom_group(group_id):
 
 @app.route("/custom-groups/auto-tag-dc", methods=["POST"])
 @login_required
+@write_required
+@zone_admin_required
 def trigger_auto_tag_dc():
     tagged = auto_tag_domain_controllers()
     flash(f"Авто-поиск DC завершен: привязано {tagged} контроллеров домена.", "success")
@@ -1476,6 +1660,8 @@ def trigger_auto_tag_dc():
 
 @app.route("/hosts/batch-custom-groups", methods=["POST"])
 @login_required
+@write_required
+@zone_admin_required
 def batch_assign_custom_group():
     host_ids = request.form.getlist("host_ids")
     custom_group_id = request.form.get("custom_group_id")
@@ -1488,8 +1674,15 @@ def batch_assign_custom_group():
     if not cg:
         flash("Группа не найдена.", "danger")
         return redirect(request.referrer or url_for("hosts_view"))
+
+    if cg.is_system and action == "remove" and not current_user.is_admin:
+        flash("Снять системную защитную метку может только глобальный администратор.", "danger")
+        return redirect(request.referrer or url_for("hosts_view"))
     
-    hosts = Host.query.filter(Host.id.in_([int(i) for i in host_ids if str(i).isdigit()])).all()
+    hosts = [
+        h for h in Host.query.filter(Host.id.in_([int(i) for i in host_ids if str(i).isdigit()])).all()
+        if current_user.can_edit_host(h.os_type)
+    ]
     count = 0
     for h in hosts:
         if action == "add" and cg not in h.custom_groups:
@@ -1507,6 +1700,7 @@ def batch_assign_custom_group():
 @app.route("/hosts/batch-credential", methods=["POST"])
 @login_required
 @write_required
+@zone_admin_required
 def batch_assign_credential():
     host_ids = request.form.getlist("host_ids")
     cred_id_raw = request.form.get("credential_id", "").strip()
@@ -1625,7 +1819,7 @@ def deploy_inactive_users_task():
         flash("Защита от дурака: у вашей роли нет прав на управление Windows-серверами.", "danger")
         return redirect(url_for("staff_view"))
 
-    exclude_dc = request.form.get("exclude_dc", "1") == "1"
+    exclude_dc = True if not current_user.is_admin else (request.form.get("exclude_dc", "1") == "1")
     all_win_hosts = Host.query.filter_by(os_type="windows", is_enabled=True).all()
     if not all_win_hosts:
         flash("В системе не найдено активных Windows-хостов.", "warning")
@@ -1672,7 +1866,7 @@ def audit_inactive_users_task():
         flash("Защита от дурака: у вашей роли нет прав на управление Windows-серверами.", "danger")
         return redirect(url_for("staff_view"))
 
-    exclude_dc = request.form.get("exclude_dc", "1") == "1"
+    exclude_dc = True if not current_user.is_admin else (request.form.get("exclude_dc", "1") == "1")
     all_win_hosts = Host.query.filter_by(os_type="windows", is_enabled=True).all()
     excluded_ids = []
     if exclude_dc:
@@ -2230,10 +2424,20 @@ def playbook_save():
         flash("Системные плейбуки защищены от редактирования через веб-интерфейс!", "danger")
         return redirect(url_for("playbooks_view"))
 
-    try:
-        yaml.safe_load(content)
-    except Exception as e:
-        flash(f"Ошибка синтаксиса YAML: {e}", "danger")
+    # Prevent OS-zone admins from overwriting playbooks belonging to another OS zone
+    existing_target_path = os.path.join(PLAYBOOKS_DIR, filename)
+    if not current_user.is_admin and os.path.exists(existing_target_path):
+        existing_meta = get_playbook_meta(filename)
+        if current_user.is_linux_admin and existing_meta["target_os"] != "linux":
+            flash("Недостаточно прав: нельзя перезаписывать плейбук другой ОС-зоны.", "danger")
+            return redirect(url_for("playbooks_view"))
+        if current_user.is_windows_admin and existing_meta["target_os"] != "windows":
+            flash("Недостаточно прав: нельзя перезаписывать плейбук другой ОС-зоны.", "danger")
+            return redirect(url_for("playbooks_view"))
+
+    is_safe_pb, pb_err = validate_playbook_safety(content, is_global_admin=current_user.is_admin)
+    if not is_safe_pb:
+        flash(pb_err, "danger")
         return render_template(
             "playbook_edit.html",
             is_new=is_new,
@@ -2312,17 +2516,30 @@ def playbook_delete(filename):
 @login_required
 def playbook_download(filename):
     clean_filename = os.path.basename(filename)
+    if not (clean_filename.endswith(".yml") or clean_filename.endswith(".yaml")):
+        abort(403)
+    file_path = os.path.join(PLAYBOOKS_DIR, clean_filename)
+    if not os.path.exists(file_path):
+        abort(404)
+    meta = get_playbook_meta(clean_filename)
+    if not current_user.is_admin and not current_user.is_auditor:
+        if current_user.is_linux_admin and meta["target_os"] == "windows":
+            abort(403)
+        if current_user.is_windows_admin and meta["target_os"] == "linux":
+            abort(403)
     return send_from_directory(PLAYBOOKS_DIR, clean_filename, as_attachment=True)
 
 
 @app.route("/api/playbooks/validate", methods=["POST"])
-@csrf.exempt
 @login_required
 def api_playbook_validate():
     data = request.get_json(silent=True) or {}
     yaml_content = data.get("yaml_content", "")
     if not yaml_content.strip():
         return jsonify({"valid": False, "error": "Содержимое плейбука пустое."})
+    is_safe_pb, pb_err = validate_playbook_safety(yaml_content, is_global_admin=current_user.is_admin)
+    if not is_safe_pb:
+        return jsonify({"valid": False, "error": pb_err})
     try:
         parsed = yaml.safe_load(yaml_content)
         play_count = len(parsed) if isinstance(parsed, list) else 1
@@ -2579,6 +2796,7 @@ def tasks_view():
 
 @app.route("/tasks/cleanup", methods=["POST"])
 @login_required
+@admin_required
 def cleanup_tasks_view():
     cleanup_mode = request.form.get("mode", "logs_only")
     finished_statuses = ["success", "failed", "partial", "canceled"]
@@ -2628,6 +2846,7 @@ def cleanup_tasks_view():
 
 @app.route("/tasks/<int:task_id>/delete", methods=["POST"])
 @login_required
+@admin_required
 def delete_task_view(task_id):
     task = db.get_or_404(TaskJob, task_id)
     if task.status in ("running", "pending"):
@@ -2737,6 +2956,9 @@ def api_task_status(task_id):
 def cancel_task_view(task_id):
     from task_engine import cancel_task
     task = db.get_or_404(TaskJob, task_id)
+    if not current_user.is_admin and task.user_id != current_user.id:
+        flash("Вы можете прервать только собственные задачи (либо требуются права администратора).", "danger")
+        return redirect(url_for("task_detail", task_id=task_id))
     if task.status in ("running", "pending"):
         cancel_task(task.id)
         task.status = "canceled"
@@ -2841,22 +3063,41 @@ def task_retry_failed(task_id):
         if isinstance(raw_users, list):
             for u in raw_users:
                 if isinstance(u, dict) and u.get("username"):
-                    target_usernames.append(u["username"])
+                    uname = str(u["username"]).strip()
+                    if is_valid_username(uname) and uname.lower() not in PROTECTED_USERNAMES:
+                        target_usernames.append(uname)
         if not target_usernames:
-            target_usernames = ["ansible"]
+            flash("Не удалось безопасно восстановить список пользователей для повторного удаления. Запустите операцию вручную через «Учетные записи».", "danger")
+            return redirect(url_for("task_detail", task_id=task.id))
+        perm_del = bool(meta_parsed.get("extra_vars", {}).get("permanent_delete", False))
+        if current_user.is_operator and perm_del:
+            flash("Роли «Оператор» запрещено повторно запускать безвозвратное удаление учетных записей.", "danger")
+            return redirect(url_for("task_detail", task_id=task.id))
         extra_vars = {
             "target_users": [{"username": uname} for uname in target_usernames],
             "target_username": target_usernames[0],
-            "permanent_delete": meta_parsed.get("extra_vars", {}).get("permanent_delete", False)
+            "permanent_delete": perm_del
         }
+    elif task_type == "host_onboard":
+        if not current_user.can_edit_host("linux"):
+            flash("У вашей роли нет прав на повторный онбординг Linux-хостов.", "danger")
+            return redirect(url_for("task_detail", task_id=task.id))
+        playbook_name = "host_onboard.yml"
+        extra_vars = meta_parsed.get("extra_vars", {})
     elif meta_parsed.get("playbook_name"):
-        playbook_name = meta_parsed["playbook_name"]
+        playbook_name = os.path.basename(str(meta_parsed["playbook_name"]))
         extra_vars = meta_parsed.get("extra_vars", {})
     elif task_type == "ping":
         playbook_name = "ping_check.yml"
     elif task_type == "playbook_run":
         m = re.search(r'\(([^)]+\.(?:yml|yaml))\)', task.summary or "")
-        playbook_name = m.group(1) if m else "system_update.yml"
+        playbook_name = os.path.basename(m.group(1)) if m else "system_update.yml"
+
+    # Enforce playbook RBAC on retry
+    pb_meta = get_playbook_meta(playbook_name)
+    if not current_user.can_run_playbook(playbook_name, pb_meta["target_os"]):
+        flash("У вашей роли нет прав на повторный запуск этого сценария.", "danger")
+        return redirect(url_for("task_detail", task_id=task.id))
 
     new_task_id = dispatch_task(
         app=app,
@@ -3151,6 +3392,8 @@ def test_zabbix_api():
 
 @app.route("/sync-zabbix", methods=["POST"])
 @login_required
+@write_required
+@zone_admin_required
 def sync_zabbix_now():
     setting = ZabbixSetting.query.first()
     if not setting or not setting.url or not setting.token:

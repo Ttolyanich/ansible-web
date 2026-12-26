@@ -29,11 +29,14 @@
                 <p class="text-xs text-slate-400 font-mono mt-1">IP: {{ host.ip_address }}{% if host.ssh_port and host.ssh_port != 22 %}:{{ host.ssh_port }}{% endif %} | Группа: {{ host.group.name if host.group else 'Без группы' }}</p>
             </div>
 
+            {% if current_user.can_run_on_os(host.os_type) %}
             <div class="flex items-center gap-2 flex-wrap">
+                {% if current_user.can_edit_host(host.os_type) %}
                 <button type="button" onclick="openBootstrapModal()" class="px-3.5 py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold rounded-lg transition flex items-center gap-1.5 cursor-pointer shadow-sm shadow-indigo-900/40" title="Первоначальная настройка, установка Zabbix Agent и пользователей">
                     <i class="fa-solid fa-rocket"></i>
                     <span>Раскатка / Onboarding</span>
                 </button>
+                {% endif %}
                 <form action="{{ url_for('run_ping_batch') }}" method="POST">
                     <input type="hidden" name="host_ids" value="{{ host.id }}">
                     <button type="submit" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold rounded-lg transition flex items-center gap-1.5 cursor-pointer">
@@ -42,6 +45,7 @@
                     </button>
                 </form>
             </div>
+            {% endif %}
         </div>
 
         <form method="POST" action="{{ url_for('host_detail', host_id=host.id) }}" class="space-y-6 mt-6">
@@ -213,9 +217,16 @@
             </div>
 
             <div class="flex justify-end pt-4 border-t border-slate-800">
+                {% if current_user.can_edit_host(host.os_type) %}
                 <button type="submit" class="px-5 py-2.5 bg-red-600 hover:bg-red-500 text-white text-sm font-semibold rounded-lg shadow-md transition cursor-pointer">
                     Сохранить изменения
                 </button>
+                {% else %}
+                <span class="text-xs text-slate-400 inline-flex items-center gap-1.5">
+                    <i class="fa-solid fa-lock"></i>
+                    <span>Только чтение: редактирование хостов этой ОС недоступно вашей роли</span>
+                </span>
+                {% endif %}
             </div>
         </form>
     </div>
