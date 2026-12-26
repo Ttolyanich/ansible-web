@@ -12,6 +12,7 @@ from sqlalchemy import text, event, case, inspect
 from sqlalchemy.orm import joinedload
 from urllib.parse import urlparse
 from flask import Flask, render_template, request, redirect, url_for, flash, jsonify, abort, send_from_directory
+from flask.sessions import SecureCookieSessionInterface
 from flask_login import LoginManager, login_user, logout_user, login_required, current_user
 from flask_wtf.csrf import CSRFProtect
 from werkzeug.middleware.proxy_fix import ProxyFix
@@ -201,17 +202,12 @@ app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 if os.getenv("SESSION_COOKIE_SECURE", "").strip().lower() in ("1", "true", "yes"):
     app.config["SESSION_COOKIE_SECURE"] = True
 
-@app.after_request
-def _harden_response_cookies(response):
-    if request.is_secure:
-        cookies = response.headers.getlist("Set-Cookie")
-        if cookies:
-            response.headers.pop("Set-Cookie", None)
-            for cookie in cookies:
-                if "secure" not in cookie.lower():
-                    cookie = f"{cookie}; Secure"
-                response.headers.add("Set-Cookie", cookie)
-    return response
+class AdaptiveSecureSessionInterface(SecureCookieSessionInterface):
+    """Automatically sets Secure flag on session cookies whenever served over HTTPS (via ProxyFix)."""
+    def get_cookie_secure(self, app):
+        return bool(app.config.get("SESSION_COOKIE_SECURE") or request.is_secure)
+
+app.session_interface = AdaptiveSecureSessionInterface()
 
 db.init_app(app)
 
@@ -1130,7 +1126,7 @@ def onboard_host_view():
     ansible_cred = CredentialProfile.query.filter(
         (CredentialProfile.name.ilike("ansible")) | (CredentialProfile.ssh_user == "ansible")
     ).first()
-    if ansible_cred:
+    if ansible_cred and not host.credential_id:
         host.credential_id = ansible_cred.id
 
     db.session.commit()
