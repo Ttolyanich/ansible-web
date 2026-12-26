@@ -1,9 +1,9 @@
-<!-- Modal: Host Onboarding Wizard -->
-<div id="onboard-host-modal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 hidden flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
-    <div class="bg-slate-900 border border-slate-800 rounded-2xl max-w-2xl w-full p-4 sm:p-6 shadow-2xl my-auto text-slate-300">
-        <div class="flex justify-between items-start pb-4 border-b border-slate-800">
+<!-- Modal: Host Onboarding Wizard (Native <dialog>) -->
+<dialog id="onboard-host-modal" closedby="any" aria-labelledby="onboard-modal-title" class="app-dialog max-w-2xl">
+    <div class="flex flex-col max-h-[calc(100dvh-2rem)]">
+        <div class="flex justify-between items-start p-5 pb-4 border-b border-slate-800 shrink-0">
             <div>
-                <h3 class="text-lg font-bold text-white flex items-center gap-2">
+                <h3 id="onboard-modal-title" class="text-base sm:text-lg font-bold text-white flex items-center gap-2">
                     <i class="fa-solid fa-server text-red-500"></i>
                     <span>Онбординг нового хоста (Linux)</span>
                 </h3>
@@ -11,34 +11,34 @@
                     Подготовка доступа, установка <b>Zabbix Agent 2 (7.0 LTS)</b> и заведение пользователей
                 </p>
             </div>
-            <button type="button" onclick="closeOnboardModal()" class="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800 transition">
-                <i class="fa-solid fa-xmark text-lg"></i>
+            <button type="button" onclick="closeOnboardModal()" class="app-btn-ghost p-1.5 rounded-lg cursor-pointer" aria-label="Закрыть">
+                <i class="fa-solid fa-xmark text-base"></i>
             </button>
         </div>
 
-        <form action="{{ url_for('onboard_host_view') }}" method="POST" class="space-y-5 mt-4" onsubmit="return validateOnboardForm(this);">
+        <form action="{{ url_for('onboard_host_view') }}" method="POST" class="flex flex-col min-h-0 flex-1" onsubmit="return validateOnboardForm(this);">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
-            <!-- Step 1: Pre-requisite command snippet -->
-            <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-3 sm:p-4 space-y-2.5">
-                <div class="flex items-center justify-between">
-                    <span class="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-2">
-                        <span class="w-5 h-5 rounded-full bg-red-600/20 text-red-400 flex items-center justify-center text-[11px] font-bold border border-red-500/30">1</span>
-                        <span>Выполните команду на новом сервере:</span>
-                    </span>
-                    <button type="button" id="copy-onboard-cmd-btn" onclick="copyOnboardCommand()" class="text-xs text-slate-300 hover:text-white px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 transition flex items-center gap-1.5 cursor-pointer shadow-sm">
-                        <i class="fa-regular fa-copy text-amber-400"></i>
-                        <span>Скопировать команду</span>
-                    </button>
-                </div>
-                
-                <p class="text-[11px] text-slate-400">
-                    <i class="fa-solid fa-circle-info text-blue-400 mr-1"></i>
-                    Работает и под <b>root</b>, и через <b>sudo</b>. В чистом Debian сама проверит и установит пакет <code>sudo</code>, создаст пользователя <code>ansible</code>, пропишет SSH-ключ и права.
-                </p>
+            <div class="overflow-y-auto p-5 space-y-5 text-xs flex-1">
+                <!-- Step 1: Pre-requisite command snippet -->
+                <div class="app-card-subtle p-4 space-y-2.5">
+                    <div class="flex items-center justify-between gap-2 flex-wrap">
+                        <span class="text-xs font-semibold text-white flex items-center gap-2">
+                            <span class="w-5 h-5 rounded-full status-pill-err flex items-center justify-center text-[11px] font-bold">1</span>
+                            <span>Выполните команду на новом сервере</span>
+                        </span>
+                        <button type="button" id="copy-onboard-cmd-btn" onclick="copyOnboardCommand()" class="app-btn-secondary text-xs px-2.5 py-1 rounded-md inline-flex items-center gap-1.5 cursor-pointer font-medium">
+                            <i class="fa-regular fa-copy"></i>
+                            <span>Скопировать команду</span>
+                        </button>
+                    </div>
 
-                <div class="relative bg-slate-900 border border-slate-800 rounded-lg p-2.5 font-mono text-[11px] text-emerald-400 overflow-x-auto max-h-36 select-all">
-                    <pre id="onboard-shell-command" class="whitespace-pre-wrap break-all leading-relaxed">U="ansible"
+                    <p class="text-xs text-slate-400 leading-relaxed">
+                        Работает под <b>root</b> и через <b>sudo</b>. В чистом Debian сама установит <code>sudo</code>, создаст пользователя <code>ansible</code>, пропишет SSH-ключ и права.
+                    </p>
+
+                    <div class="terminal-surface border rounded-lg p-3 font-mono text-[11px] overflow-x-auto max-h-40 select-all">
+                        <pre id="onboard-shell-command" class="whitespace-pre-wrap break-all leading-relaxed text-emerald-400">U="ansible"
 PUBKEY="ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJW6ABu7Ehczk260wGUp/am9lPeXmqz0TZa2pDulC6PW ITSG-ansible"
 
 if ! command -v sudo >/dev/null 2>&1; then
@@ -70,121 +70,123 @@ $SUDO grep -q "includedir /etc/sudoers.d" /etc/sudoers 2>/dev/null || echo "#inc
 echo "$U ALL=(ALL:ALL) NOPASSWD:ALL" | $SUDO tee "/etc/sudoers.d/$U" > /dev/null
 $SUDO chmod 0440 "/etc/sudoers.d/$U"
 echo "Готово! Пользователь $U успешно настроен."</pre>
-                </div>
-            </div>
-
-            <!-- Step 2: Server details -->
-            <div class="space-y-3">
-                <span class="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-2">
-                    <span class="w-5 h-5 rounded-full bg-red-600/20 text-red-400 flex items-center justify-center text-[11px] font-bold border border-red-500/30">2</span>
-                    <span>Параметры нового сервера:</span>
-                </span>
-                
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-300 mb-1">
-                            IP-адрес <span class="text-red-500">*</span>
-                        </label>
-                        <input type="text" name="ip_address" required placeholder="Например: 10.127.8.65"
-                               class="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-lg text-white text-xs font-mono focus:ring-1 focus:ring-red-500">
-                    </div>
-
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-300 mb-1">
-                            Имя хоста (Hostname) <span class="text-red-500">*</span>
-                        </label>
-                        <input type="text" name="name" required placeholder="Например: srv-app01"
-                               class="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-lg text-white text-xs font-mono focus:ring-1 focus:ring-red-500">
-                    </div>
-
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-300 mb-1">SSH Порт</label>
-                        <input type="number" name="ssh_port" value="22" min="1" max="65535"
-                               class="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-lg text-white text-xs font-mono focus:ring-1 focus:ring-red-500">
-                    </div>
-
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-300 mb-1">Группа компании (Zabbix)</label>
-                        <select name="group_id" class="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-lg text-white text-xs focus:ring-1 focus:ring-red-500">
-                            <option value="">Авто / Linux servers</option>
-                            {% for g in groups %}
-                            <option value="{{ g.id }}">{{ g.name }}</option>
-                            {% endfor %}
-                        </select>
                     </div>
                 </div>
-            </div>
 
-            <!-- Step 3: Users to provision -->
-            <div class="space-y-2.5">
-                <div class="flex items-center justify-between">
-                    <span class="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-2">
-                        <span class="w-5 h-5 rounded-full bg-red-600/20 text-red-400 flex items-center justify-center text-[11px] font-bold border border-red-500/30">3</span>
-                        <span>Пользователи для заведения на сервер:</span>
+                <!-- Step 2: Server details -->
+                <div class="space-y-3">
+                    <span class="text-xs font-semibold text-white flex items-center gap-2">
+                        <span class="w-5 h-5 rounded-full status-pill-err flex items-center justify-center text-[11px] font-bold">2</span>
+                        <span>Параметры нового сервера</span>
                     </span>
-                    <div class="flex items-center gap-2 text-xs">
-                        <button type="button" onclick="toggleAllOnboardStaff(true)" class="text-slate-400 hover:text-white underline">Выбрать всех</button>
-                        <span class="text-slate-600">|</span>
-                        <button type="button" onclick="toggleAllOnboardStaff(false)" class="text-slate-400 hover:text-white underline">Снять всех</button>
-                    </div>
-                </div>
 
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-48 overflow-y-auto p-1 bg-slate-950 border border-slate-800 rounded-xl">
-                    {% for s in staff_members %}
-                    <label class="flex items-center gap-2.5 p-2 rounded-lg hover:bg-slate-900 border border-slate-800/80 cursor-pointer transition select-none">
-                        <input type="checkbox" name="staff_ids" value="{{ s.id }}" checked
-                               class="onboard-staff-cb text-red-600 focus:ring-red-500 bg-slate-900 border-slate-700 rounded">
-                        <div class="min-w-0 flex-1">
-                            <div class="text-xs font-semibold text-white truncate flex items-center gap-1.5">
-                                <span>{{ s.name }}</span>
-                                {% if s.sudo_enabled %}
-                                <span class="px-1.5 py-0.2 rounded text-[9px] bg-amber-950 text-amber-300 border border-amber-800">sudo</span>
-                                {% endif %}
-                            </div>
-                            <div class="text-[10px] text-slate-400 font-mono truncate">@{{ s.username }}</div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-300 mb-1">
+                                IP-адрес <span class="text-red-500">*</span>
+                            </label>
+                            <input type="text" name="ip_address" required placeholder="Например: 10.127.8.65"
+                                   class="app-input w-full px-3 py-2 text-xs font-mono tabular-nums">
                         </div>
-                    </label>
-                    {% else %}
-                    <div class="col-span-2 text-center py-4 text-xs text-slate-500">
-                        Список сотрудников пуст. Пользователи не будут созданы.
+
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-300 mb-1">
+                                Имя хоста (Hostname) <span class="text-red-500">*</span>
+                            </label>
+                            <input type="text" name="name" required placeholder="Например: srv-app01"
+                                   class="app-input w-full px-3 py-2 text-xs font-mono">
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-300 mb-1">SSH порт</label>
+                            <input type="number" name="ssh_port" value="22" min="1" max="65535"
+                                   class="app-input w-full px-3 py-2 text-xs font-mono tabular-nums">
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-300 mb-1">Группа компании (Zabbix)</label>
+                            <select name="group_id" class="app-input w-full px-3 py-2 text-xs">
+                                <option value="">Авто / Linux servers</option>
+                                {% for g in groups %}
+                                <option value="{{ g.id }}">{{ g.name }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
                     </div>
-                    {% endfor %}
+                </div>
+
+                <!-- Step 3: Users to provision -->
+                <div class="space-y-2.5">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-xs font-semibold text-white flex items-center gap-2">
+                            <span class="w-5 h-5 rounded-full status-pill-err flex items-center justify-center text-[11px] font-bold">3</span>
+                            <span>Пользователи для заведения на сервер</span>
+                        </span>
+                        <div class="flex items-center gap-2 text-xs">
+                            <button type="button" onclick="toggleAllOnboardStaff(true)" class="text-slate-400 hover:text-white underline cursor-pointer">Выбрать всех</button>
+                            <span class="text-slate-500">/</span>
+                            <button type="button" onclick="toggleAllOnboardStaff(false)" class="text-slate-400 hover:text-white underline cursor-pointer">Снять всех</button>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-48 overflow-y-auto p-2 app-card-subtle">
+                        {% for s in staff_members %}
+                        <label class="flex items-center gap-2.5 p-2 rounded-lg hover:bg-slate-800 border border-slate-800 cursor-pointer transition select-none">
+                            <input type="checkbox" name="staff_ids" value="{{ s.id }}" checked class="onboard-staff-cb rounded">
+                            <div class="min-w-0 flex-1">
+                                <div class="text-xs font-semibold text-white truncate flex items-center gap-1.5">
+                                    <span>{{ s.name }}</span>
+                                    {% if s.sudo_enabled %}
+                                    <span class="text-[11px] text-amber-400 font-mono">sudo</span>
+                                    {% endif %}
+                                </div>
+                                <div class="text-xs text-slate-400 font-mono truncate">@{{ s.username }}</div>
+                            </div>
+                        </label>
+                        {% else %}
+                        <div class="col-span-2 text-center py-4 text-xs text-slate-500">
+                            Список сотрудников пуст. Пользователи не будут созданы.
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+
+                <!-- Notice on Zabbix Agent 2 config -->
+                <div class="p-3.5 status-pill-info border rounded-lg text-xs flex items-start gap-2.5">
+                    <i class="fa-solid fa-circle-check text-sm mt-0.5 shrink-0"></i>
+                    <div class="space-y-0.5 leading-relaxed">
+                        <div class="font-semibold">Автоматическая настройка Zabbix</div>
+                        <p class="opacity-90">
+                            Установится <b>Zabbix Agent 2 (7.0 LTS)</b> с сервером <code>10.127.8.3</code>, пропишется <code>Hostname</code> и хост добавится в Zabbix с шаблоном <b>Linux by Zabbix agent</b> в группу <b>Linux servers</b>.
+                        </p>
+                    </div>
                 </div>
             </div>
 
-            <!-- Notice on Zabbix Agent 2 config -->
-            <div class="p-3 bg-blue-950/30 border border-blue-800/60 rounded-xl text-[11px] text-blue-200 flex items-start gap-2.5">
-                <i class="fa-solid fa-circle-check text-blue-400 text-sm mt-0.5 shrink-0"></i>
-                <div class="space-y-0.5">
-                    <span class="font-semibold text-white">Автоматическая настройка Zabbix:</span>
-                    <p class="text-slate-300">
-                        Будет установлен <b>Zabbix Agent 2 (7.0 LTS)</b> с сервером <code>10.127.8.3</code>, прописан <code>Hostname</code> и хост добавится в Zabbix с шаблоном <b>Linux by Zabbix agent</b> в группу <b>Linux servers</b>.
-                    </p>
-                </div>
-            </div>
-
-            <div class="flex justify-end gap-2.5 pt-3 border-t border-slate-800">
-                <button type="button" onclick="closeOnboardModal()" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold rounded-lg transition cursor-pointer">
+            <div class="flex justify-end gap-2.5 p-4 border-t border-slate-800 shrink-0">
+                <button type="button" onclick="closeOnboardModal()" class="app-btn-secondary px-4 py-2 text-xs font-semibold rounded-lg cursor-pointer">
                     Отмена
                 </button>
-                <button type="submit" id="submit-onboard-btn" class="px-5 py-2.5 bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-500 hover:to-rose-500 text-white text-xs font-bold rounded-lg shadow-lg shadow-red-950/50 transition flex items-center gap-2 cursor-pointer">
+                <button type="submit" id="submit-onboard-btn" class="app-btn-primary px-5 py-2 text-xs font-semibold rounded-lg inline-flex items-center gap-2 cursor-pointer">
                     <i class="fa-solid fa-rocket"></i>
                     <span>Запустить онбординг</span>
                 </button>
             </div>
         </form>
     </div>
-</div>
+</dialog>
 
 <script>
     function openOnboardModal() {
-        const modal = document.getElementById('onboard-host-modal');
-        if (modal) modal.classList.remove('hidden');
+        if (window.AppUI) {
+            AppUI.openDialog('onboard-host-modal');
+        }
     }
 
     function closeOnboardModal() {
-        const modal = document.getElementById('onboard-host-modal');
-        if (modal) modal.classList.add('hidden');
+        if (window.AppUI) {
+            AppUI.closeDialog('onboard-host-modal');
+        }
     }
 
     function toggleAllOnboardStaff(checked) {
@@ -202,9 +204,10 @@ echo "Готово! Пользователь $U успешно настроен.
         function showSuccess() {
             if (btn) {
                 const orig = btn.innerHTML;
-                btn.innerHTML = '<i class="fa-solid fa-check text-emerald-400"></i> <span class="text-emerald-400 font-semibold">Скопировано!</span>';
+                btn.innerHTML = '<i class="fa-solid fa-check text-emerald-400"></i> <span>Скопировано</span>';
                 setTimeout(() => { btn.innerHTML = orig; }, 2000);
             }
+            if (window.AppUI) AppUI.showToast('Команда скопирована в буфер обмена', 'success');
         }
 
         if (navigator.clipboard && window.isSecureContext) {
@@ -235,7 +238,9 @@ echo "Готово! Пользователь $U успешно настроен.
         const ip = form.ip_address.value.trim();
         const host = form.name.value.trim();
         if (!ip || !host) {
-            alert('Пожалуйста, укажите IP-адрес и имя хоста!');
+            if (window.AppUI) {
+                AppUI.showToast('Укажите IP-адрес и имя хоста', 'warning');
+            }
             return false;
         }
         const btn = document.getElementById('submit-onboard-btn');
@@ -245,11 +250,4 @@ echo "Готово! Пользователь $U успешно настроен.
         }
         return true;
     }
-
-    document.addEventListener('keydown', function(e) {
-        if (e.key === 'Escape') closeOnboardModal();
-    });
-    document.getElementById('onboard-host-modal')?.addEventListener('click', function(e) {
-        if (e.target === this) closeOnboardModal();
-    });
 </script>

@@ -1,0 +1,614 @@
+/* ==========================================================================
+   AnsibleWeb Design System
+   - Adaptive Light & Dark themes driven by <meta name="color-scheme">
+   - Native <dialog> top-layer animations with @starting-style & fallbacks
+   - Tabular figures, WCAG AA contrast, reduced-motion & offline-first polish
+   ========================================================================== */
+
+:root {
+  color-scheme: light dark;
+
+  /* --- Fallback defaults (Light) for browsers without light-dark() --- */
+  --bg-canvas: #f3f5f8;
+  --bg-surface: #ffffff;
+  --bg-surface-alt: #f8fafc;
+  --bg-elevated: #eef2f6;
+  --bg-hover: #e8edf4;
+  --bg-input: #ffffff;
+
+  --border-subtle: #e2e8f0;
+  --border-strong: #cbd5e1;
+
+  --text-primary: #0f172a;
+  --text-secondary: #334155;
+  --text-muted: #52627a;
+  --text-faint: #64748b;
+
+  --accent: #dc2626;
+  --accent-hover: #b91c1c;
+  --accent-soft: #fef2f2;
+  --accent-border: #fecaca;
+  --accent-text: #b91c1c;
+
+  --status-ok-bg: #ecfdf5;
+  --status-ok-border: #a7f3d0;
+  --status-ok-text: #047857;
+
+  --status-err-bg: #fef2f2;
+  --status-err-border: #fecaca;
+  --status-err-text: #b91c1c;
+
+  --status-warn-bg: #fffbeb;
+  --status-warn-border: #fde68a;
+  --status-warn-text: #b45309;
+
+  --status-info-bg: #eff6ff;
+  --status-info-border: #bfdbfe;
+  --status-info-text: #1d4ed8;
+
+  --status-sky-bg: #f0f9ff;
+  --status-sky-border: #bae6fd;
+  --status-sky-text: #0369a1;
+
+  --status-purple-bg: #f5f3ff;
+  --status-purple-border: #ddd6fe;
+  --status-purple-text: #6d28d9;
+
+  --status-indigo-bg: #eef2ff;
+  --status-indigo-border: #c7d2fe;
+  --status-indigo-text: #4338ca;
+
+  --scrollbar-track: #eef2f6;
+  --scrollbar-thumb: #94a3b8;
+  --dialog-backdrop: rgb(15 23 42 / 0.45);
+  --shadow-card: 0 1px 2px rgb(15 23 42 / 0.05);
+  --shadow-modal: 0 24px 48px -12px rgb(15 23 42 / 0.28);
+
+  /* --- Dark fallback for browsers without light-dark() --- */
+  @media (prefers-color-scheme: dark) {
+    --bg-canvas: #0a0e16;
+    --bg-surface: #111722;
+    --bg-surface-alt: #0d121c;
+    --bg-elevated: #1a2333;
+    --bg-hover: #212c40;
+    --bg-input: #0b1019;
+
+    --border-subtle: #1f2a3c;
+    --border-strong: #32425c;
+
+    --text-primary: #f1f5f9;
+    --text-secondary: #cbd5e1;
+    --text-muted: #94a3b8;
+    --text-faint: #7c8da6;
+
+    --accent: #ef4444;
+    --accent-hover: #dc2626;
+    --accent-soft: rgb(239 68 68 / 0.14);
+    --accent-border: rgb(239 68 68 / 0.35);
+    --accent-text: #fca5a5;
+
+    --status-ok-bg: rgb(16 185 129 / 0.13);
+    --status-ok-border: rgb(16 185 129 / 0.32);
+    --status-ok-text: #6ee7b7;
+
+    --status-err-bg: rgb(239 68 68 / 0.14);
+    --status-err-border: rgb(239 68 68 / 0.35);
+    --status-err-text: #fca5a5;
+
+    --status-warn-bg: rgb(245 158 11 / 0.14);
+    --status-warn-border: rgb(245 158 11 / 0.34);
+    --status-warn-text: #fcd34d;
+
+    --status-info-bg: rgb(59 130 246 / 0.14);
+    --status-info-border: rgb(59 130 246 / 0.34);
+    --status-info-text: #93c5fd;
+
+    --status-sky-bg: rgb(14 165 233 / 0.14);
+    --status-sky-border: rgb(14 165 233 / 0.34);
+    --status-sky-text: #7dd3fc;
+
+    --status-purple-bg: rgb(168 85 247 / 0.14);
+    --status-purple-border: rgb(168 85 247 / 0.34);
+    --status-purple-text: #d8b4fe;
+
+    --status-indigo-bg: rgb(99 102 241 / 0.15);
+    --status-indigo-border: rgb(99 102 241 / 0.35);
+    --status-indigo-text: #a5b4fc;
+
+    --scrollbar-track: #0d121c;
+    --scrollbar-thumb: #334155;
+    --dialog-backdrop: rgb(2 6 23 / 0.72);
+    --shadow-card: 0 1px 2px rgb(0 0 0 / 0.35);
+    --shadow-modal: 0 24px 56px -12px rgb(0 0 0 / 0.7);
+  }
+
+  /* --- Modern light-dark() tokens (auto-tracks <meta name="color-scheme">) --- */
+  @supports (color: light-dark(white, black)) {
+    --bg-canvas: light-dark(#f3f5f8, #0a0e16);
+    --bg-surface: light-dark(#ffffff, #111722);
+    --bg-surface-alt: light-dark(#f8fafc, #0d121c);
+    --bg-elevated: light-dark(#eef2f6, #1a2333);
+    --bg-hover: light-dark(#e5ebf3, #212c40);
+    --bg-input: light-dark(#ffffff, #0b1019);
+
+    --border-subtle: light-dark(#e2e8f0, #1f2a3c);
+    --border-strong: light-dark(#cbd5e1, #32425c);
+
+    --text-primary: light-dark(#0f172a, #f1f5f9);
+    --text-secondary: light-dark(#334155, #cbd5e1);
+    --text-muted: light-dark(#52627a, #94a3b8);
+    --text-faint: light-dark(#64748b, #7c8da6);
+
+    --accent: light-dark(#dc2626, #ef4444);
+    --accent-hover: light-dark(#b91c1c, #dc2626);
+    --accent-soft: light-dark(#fef2f2, rgb(239 68 68 / 0.14));
+    --accent-border: light-dark(#fecaca, rgb(239 68 68 / 0.35));
+    --accent-text: light-dark(#b91c1c, #fca5a5);
+
+    --status-ok-bg: light-dark(#ecfdf5, rgb(16 185 129 / 0.13));
+    --status-ok-border: light-dark(#a7f3d0, rgb(16 185 129 / 0.32));
+    --status-ok-text: light-dark(#047857, #6ee7b7);
+
+    --status-err-bg: light-dark(#fef2f2, rgb(239 68 68 / 0.14));
+    --status-err-border: light-dark(#fecaca, rgb(239 68 68 / 0.35));
+    --status-err-text: light-dark(#b91c1c, #fca5a5);
+
+    --status-warn-bg: light-dark(#fffbeb, rgb(245 158 11 / 0.14));
+    --status-warn-border: light-dark(#fde68a, rgb(245 158 11 / 0.34));
+    --status-warn-text: light-dark(#b45309, #fcd34d);
+
+    --status-info-bg: light-dark(#eff6ff, rgb(59 130 246 / 0.14));
+    --status-info-border: light-dark(#bfdbfe, rgb(59 130 246 / 0.34));
+    --status-info-text: light-dark(#1d4ed8, #93c5fd);
+
+    --status-sky-bg: light-dark(#f0f9ff, rgb(14 165 233 / 0.14));
+    --status-sky-border: light-dark(#bae6fd, rgb(14 165 233 / 0.34));
+    --status-sky-text: light-dark(#0369a1, #7dd3fc);
+
+    --status-purple-bg: light-dark(#f5f3ff, rgb(168 85 247 / 0.14));
+    --status-purple-border: light-dark(#ddd6fe, rgb(168 85 247 / 0.34));
+    --status-purple-text: light-dark(#6d28d9, #d8b4fe);
+
+    --status-indigo-bg: light-dark(#eef2ff, rgb(99 102 241 / 0.15));
+    --status-indigo-border: light-dark(#c7d2fe, rgb(99 102 241 / 0.35));
+    --status-indigo-text: light-dark(#4338ca, #a5b4fc);
+
+    --scrollbar-track: light-dark(#eef2f6, #0d121c);
+    --scrollbar-thumb: light-dark(#94a3b8, #334155);
+    --dialog-backdrop: light-dark(rgb(15 23 42 / 0.42), rgb(2 6 23 / 0.72));
+    --shadow-card: light-dark(0 1px 2px rgb(15 23 42 / 0.05), 0 1px 2px rgb(0 0 0 / 0.35));
+    --shadow-modal: light-dark(0 24px 48px -12px rgb(15 23 42 / 0.25), 0 24px 56px -12px rgb(0 0 0 / 0.7));
+  }
+
+  /* Reflect <meta name="color-scheme"> override in CSS */
+  &:has(> head > meta[name="color-scheme"][content="dark"]) {
+    color-scheme: dark;
+  }
+  &:has(> head > meta[name="color-scheme"][content="light"]) {
+    color-scheme: light;
+  }
+
+  accent-color: var(--accent);
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+}
+
+@supports not (scrollbar-color: auto) {
+  ::-webkit-scrollbar { width: 8px; height: 8px; }
+  ::-webkit-scrollbar-track { background: var(--scrollbar-track); }
+  ::-webkit-scrollbar-thumb { background: var(--scrollbar-thumb); border-radius: 4px; }
+}
+
+/* ==========================================================================
+   Theme Toggle Icon Visibility (Zero-JS CSS branching)
+   ========================================================================== */
+.theme-icon-light { display: none; }
+.theme-icon-dark { display: inline-flex; }
+
+@media (prefers-color-scheme: dark) {
+  :root:has(> head > meta[name="color-scheme"][content="light dark"]) .theme-icon-light { display: inline-flex; }
+  :root:has(> head > meta[name="color-scheme"][content="light dark"]) .theme-icon-dark { display: none; }
+}
+
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .theme-icon-light { display: inline-flex; }
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .theme-icon-dark { display: none; }
+
+:root:has(> head > meta[name="color-scheme"][content="light"]) .theme-icon-light { display: none; }
+:root:has(> head > meta[name="color-scheme"][content="light"]) .theme-icon-dark { display: inline-flex; }
+
+/* ==========================================================================
+   Base Document & Typography
+   ========================================================================== */
+body {
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+}
+
+table, .num, .tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.terminal-box,
+.terminal-surface {
+  color-scheme: dark;
+  background-color: #0b1019 !important;
+  color: #e2e8f0 !important;
+  border-color: #1f2a3c !important;
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+/* ==========================================================================
+   Unified Surface & Component Primitives
+   ========================================================================== */
+.app-card {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 0.75rem;
+  box-shadow: var(--shadow-card);
+}
+
+.app-card-subtle {
+  background-color: var(--bg-surface-alt);
+  border: 1px solid var(--border-subtle);
+  border-radius: 0.625rem;
+}
+
+.app-btn-primary {
+  background-color: var(--accent);
+  color: #ffffff !important;
+  border: 1px solid transparent;
+  transition: background-color 160ms cubic-bezier(0.22, 1, 0.36, 1), transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.app-btn-primary:hover {
+  background-color: var(--accent-hover);
+}
+.app-btn-primary:active {
+  transform: translateY(0.5px);
+}
+
+.app-btn-secondary {
+  background-color: var(--bg-elevated);
+  color: var(--text-primary);
+  border: 1px solid var(--border-strong);
+  transition: background-color 160ms cubic-bezier(0.22, 1, 0.36, 1), border-color 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.app-btn-secondary:hover {
+  background-color: var(--bg-hover);
+}
+
+.app-btn-ghost {
+  background-color: transparent;
+  color: var(--text-secondary);
+  border: 1px solid transparent;
+  transition: background-color 160ms cubic-bezier(0.22, 1, 0.36, 1), color 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.app-btn-ghost:hover {
+  background-color: var(--bg-elevated);
+  color: var(--text-primary);
+}
+
+.app-btn-danger-soft {
+  background-color: var(--status-err-bg);
+  color: var(--status-err-text);
+  border: 1px solid var(--status-err-border);
+  transition: background-color 160ms cubic-bezier(0.22, 1, 0.36, 1), color 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.app-btn-danger-soft:hover {
+  background-color: var(--accent);
+  border-color: var(--accent);
+  color: #ffffff !important;
+}
+
+.app-input {
+  background-color: var(--bg-input);
+  border: 1px solid var(--border-strong);
+  color: var(--text-primary);
+  border-radius: 0.5rem;
+  transition: border-color 150ms ease-out, box-shadow 150ms ease-out;
+}
+.app-input::placeholder {
+  color: var(--text-faint);
+}
+.app-input:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+/* Status pills */
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.1875rem 0.5rem;
+  border-radius: 0.375rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.25;
+  border: 1px solid transparent;
+}
+.status-pill-ok { background: var(--status-ok-bg); color: var(--status-ok-text); border-color: var(--status-ok-border); }
+.status-pill-err { background: var(--status-err-bg); color: var(--status-err-text); border-color: var(--status-err-border); }
+.status-pill-warn { background: var(--status-warn-bg); color: var(--status-warn-text); border-color: var(--status-warn-border); }
+.status-pill-info { background: var(--status-info-bg); color: var(--status-info-text); border-color: var(--status-info-border); }
+.status-pill-neutral { background: var(--bg-elevated); color: var(--text-secondary); border-color: var(--border-subtle); }
+
+/* ==========================================================================
+   Sidebar Layout & Navigation
+   ========================================================================== */
+#sidebar {
+  background-color: var(--bg-surface);
+  border-right: 1px solid var(--border-subtle);
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), width 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.nav-item {
+  color: var(--text-secondary);
+  transition: background-color 150ms ease-out, color 150ms ease-out;
+}
+.nav-item:hover {
+  background-color: var(--bg-elevated);
+  color: var(--text-primary);
+}
+.nav-item-active {
+  background-color: var(--accent-soft);
+  color: var(--accent-text) !important;
+  font-weight: 600;
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+.nav-item-active:hover {
+  background-color: var(--accent-soft);
+  color: var(--accent-text) !important;
+}
+
+@media (min-width: 1024px) {
+  #sidebar.sidebar-collapsed {
+    width: 4.5rem !important;
+  }
+  #sidebar.sidebar-collapsed .sidebar-text,
+  #sidebar.sidebar-collapsed .sidebar-user-details,
+  #sidebar.sidebar-collapsed .sidebar-badge {
+    display: none !important;
+  }
+  #sidebar.sidebar-collapsed .nav-item {
+    justify-content: center !important;
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+  }
+  #sidebar.sidebar-collapsed .nav-item i {
+    margin-right: 0 !important;
+    font-size: 1.05rem;
+  }
+  #sidebar.sidebar-collapsed #sidebar-toggle i {
+    transform: rotate(180deg);
+  }
+}
+
+/* ==========================================================================
+   Native <dialog> Top-Layer Modals (@starting-style + fallback)
+   ========================================================================== */
+dialog.app-dialog {
+  padding: 0;
+  margin: auto;
+  border: 1px solid var(--border-subtle);
+  border-radius: 0.875rem;
+  background-color: var(--bg-surface);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-modal);
+  max-height: calc(100dvh - 2rem);
+  width: calc(100% - 1.5rem);
+  overflow: hidden;
+
+  opacity: 0;
+  transition-property: opacity, transform, display, overlay;
+  transition-duration: 200ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  transition-behavior: allow-discrete;
+
+  @media (prefers-reduced-motion: no-preference) {
+    transform: translateY(8px) scale(0.98);
+  }
+}
+
+dialog.app-dialog::backdrop {
+  background-color: transparent;
+  backdrop-filter: blur(0px);
+  transition-property: background-color, backdrop-filter, display, overlay;
+  transition-duration: 200ms;
+  transition-timing-function: ease-out;
+  transition-behavior: allow-discrete;
+}
+
+dialog.app-dialog[open]:not([data-closing]) {
+  opacity: 1;
+
+  @starting-style {
+    opacity: 0;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    transform: translateY(0) scale(1);
+
+    @starting-style {
+      transform: translateY(8px) scale(0.98);
+    }
+  }
+}
+
+dialog.app-dialog[open]:not([data-closing])::backdrop {
+  background-color: var(--dialog-backdrop);
+  backdrop-filter: blur(4px);
+
+  @starting-style {
+    background-color: transparent;
+    backdrop-filter: blur(0px);
+  }
+}
+
+/* ==========================================================================
+   Contextual Batch Selection Bar
+   ========================================================================== */
+.batch-action-bar {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--accent-border);
+  box-shadow: var(--shadow-card);
+  border-radius: 0.75rem;
+}
+
+/* ==========================================================================
+   Performance: Defer Rendering for Below-the-Fold Heavy Sections
+   ========================================================================== */
+.deferred-section {
+  content-visibility: auto;
+  contain-intrinsic-size: auto none auto 340px;
+}
+
+/* ==========================================================================
+   Reduced Motion
+   ========================================================================== */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  dialog.app-dialog {
+    transition-duration: 80ms !important;
+  }
+}
+
+/* ==========================================================================
+   Adaptive Surface Mapping for Legacy Dark-Hardcoded Templates
+   Ensures all 16 Jinja templates render cleanly in both Light & Dark themes
+   ========================================================================== */
+.bg-slate-950,
+.bg-slate-950\/80,
+.bg-slate-950\/70,
+.bg-slate-950\/60 {
+  background-color: var(--bg-surface-alt) !important;
+}
+body.bg-slate-950 {
+  background-color: var(--bg-canvas) !important;
+}
+.bg-slate-900,
+.bg-slate-900\/95,
+.bg-slate-900\/80,
+.bg-slate-900\/60,
+.bg-slate-900\/50 {
+  background-color: var(--bg-surface) !important;
+}
+.bg-slate-800,
+.bg-slate-800\/80,
+.bg-slate-800\/60,
+.bg-slate-800\/50,
+.bg-slate-800\/40 {
+  background-color: var(--bg-elevated) !important;
+}
+.hover\:bg-slate-800:hover,
+.hover\:bg-slate-800\/40:hover,
+.hover\:bg-slate-700:hover {
+  background-color: var(--bg-hover) !important;
+}
+
+.border-slate-800,
+.border-slate-800\/90,
+.border-slate-800\/80,
+.divide-slate-800 > :not([hidden]) ~ :not([hidden]),
+.divide-slate-800\/80 > :not([hidden]) ~ :not([hidden]) {
+  border-color: var(--border-subtle) !important;
+}
+.border-slate-700,
+.hover\:border-slate-700:hover {
+  border-color: var(--border-strong) !important;
+}
+
+/* Text colors (excluding solid colored buttons & terminal surfaces) */
+.text-white:not(.bg-red-600, .bg-red-500, .bg-emerald-600, .bg-blue-600, .bg-purple-600, .bg-indigo-600, .bg-amber-600, .bg-gradient-to-r, .app-btn-primary, .keep-white) {
+  color: var(--text-primary) !important;
+}
+.bg-red-600, .bg-red-600 *,
+.bg-emerald-600, .bg-emerald-600 *,
+.bg-blue-600, .bg-blue-600 *,
+.bg-purple-600, .bg-purple-600 *,
+.bg-indigo-600, .bg-indigo-600 *,
+.bg-gradient-to-r, .bg-gradient-to-r *,
+.app-btn-primary, .app-btn-primary * {
+  color: #ffffff !important;
+}
+.text-slate-100,
+.text-slate-200 {
+  color: var(--text-primary) !important;
+}
+.text-slate-300 {
+  color: var(--text-secondary) !important;
+}
+.text-slate-400 {
+  color: var(--text-muted) !important;
+}
+.text-slate-500 {
+  color: var(--text-faint) !important;
+}
+.hover\:text-white:hover {
+  color: var(--text-primary) !important;
+}
+
+/* Form inputs inside legacy templates */
+input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="button"]):not([type="hidden"]),
+select,
+textarea {
+  background-color: var(--bg-input);
+  color: var(--text-primary);
+  border-color: var(--border-strong);
+}
+
+/* Keep terminal blocks dark regardless of theme */
+.terminal-surface,
+.terminal-surface pre,
+.terminal-surface code,
+pre.terminal-box,
+.keep-dark {
+  color-scheme: dark;
+  background-color: #0b1019 !important;
+  color: #e2e8f0 !important;
+  border-color: #1f2a3c !important;
+}
+.terminal-surface .text-emerald-400,
+pre.terminal-box .text-emerald-400 {
+  color: #34d399 !important;
+}
+
+/* Semantic tinted surfaces & badges (auto-adapt to light/dark) */
+.bg-emerald-950, .bg-emerald-950\/95, .bg-emerald-950\/80 { background-color: var(--status-ok-bg) !important; }
+.border-emerald-800, .border-emerald-700, .border-emerald-900\/40 { border-color: var(--status-ok-border) !important; }
+.text-emerald-300, .text-emerald-400, .text-emerald-100 { color: var(--status-ok-text) !important; }
+
+.bg-red-950, .bg-red-950\/95, .bg-red-950\/80, .bg-red-950\/50, .bg-red-950\/40 { background-color: var(--status-err-bg) !important; }
+.border-red-800, .border-red-800\/80, .border-red-800\/60, .border-red-900\/40 { border-color: var(--status-err-border) !important; }
+.text-red-300, .text-red-400, .text-red-100, .text-red-200 { color: var(--status-err-text) !important; }
+
+.bg-amber-950, .bg-amber-950\/95, .bg-amber-950\/80 { background-color: var(--status-warn-bg) !important; }
+.border-amber-800, .border-amber-900\/30 { border-color: var(--status-warn-border) !important; }
+.text-amber-300, .text-amber-400, .text-amber-100 { color: var(--status-warn-text) !important; }
+
+.bg-blue-950, .bg-blue-950\/95, .bg-blue-950\/70, .bg-blue-950\/30 { background-color: var(--status-info-bg) !important; }
+.border-blue-800, .border-blue-800\/80, .border-blue-800\/60 { border-color: var(--status-info-border) !important; }
+.text-blue-200, .text-blue-300, .text-blue-400 { color: var(--status-info-text) !important; }
+
+.bg-sky-950, .bg-sky-950\/60 { background-color: var(--status-sky-bg) !important; }
+.border-sky-800, .border-sky-800\/70, .border-sky-900\/30 { border-color: var(--status-sky-border) !important; }
+.text-sky-200, .text-sky-300, .text-sky-400 { color: var(--status-sky-text) !important; }
+
+.bg-purple-950, .bg-purple-950\/80, .bg-purple-950\/60, .bg-purple-950\/30 { background-color: var(--status-purple-bg) !important; }
+.border-purple-800, .border-purple-800\/80, .border-purple-900\/50, .border-purple-900\/30 { border-color: var(--status-purple-border) !important; }
+.text-purple-200, .text-purple-300, .text-purple-400 { color: var(--status-purple-text) !important; }
+
+.bg-indigo-950, .bg-indigo-950\/80 { background-color: var(--status-indigo-bg) !important; }
+.border-indigo-800 { border-color: var(--status-indigo-border) !important; }
+.text-indigo-300, .text-indigo-400 { color: var(--status-indigo-text) !important; }
+
+/* Focus visible outline for keyboard accessibility */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}

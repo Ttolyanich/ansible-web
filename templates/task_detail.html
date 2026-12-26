@@ -3,77 +3,85 @@
 {% block title %}Задача #{{ task.id }} - {{ task.summary }}{% endblock %}
 
 {% block content %}
-<div class="space-y-6">
+<div class="space-y-5">
     <!-- Navigation back -->
     <div class="flex items-center justify-between">
-        <a href="{{ url_for('tasks_view') }}" class="text-xs text-slate-400 hover:text-white flex items-center gap-1">
+        <a href="{{ url_for('tasks_view') }}" class="text-xs text-slate-400 hover:text-white inline-flex items-center gap-1.5 transition">
             <i class="fa-solid fa-arrow-left"></i> Назад ко всем задачам
         </a>
-        <span class="text-xs text-slate-500 font-mono">ID: #{{ task.id }}</span>
+        <span class="text-xs text-slate-500 font-mono tabular-nums">ID #{{ task.id }}</span>
     </div>
 
     <!-- Job Header Card -->
-    <div class="bg-slate-900 border border-slate-800 p-4 sm:p-6 rounded-xl">
-        <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 pb-6 border-b border-slate-800">
+    <div class="app-card p-5 sm:p-6">
+        <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 pb-5 border-b border-slate-800">
             <div class="min-w-0 flex-1 w-full">
-                <div class="flex flex-wrap items-center gap-2 mb-2">
-                    <span class="text-xs font-mono uppercase px-2 py-0.5 rounded bg-slate-800 text-slate-300 shrink-0">
-                        {{ task.task_type }}
-                    </span>
+                <div class="flex flex-wrap items-center gap-2 mb-2.5">
+                    <span class="status-pill status-pill-neutral font-mono text-xs">{{ task.task_type }}</span>
                     <span id="status-badge" class="shrink-0">
                         {% if task.status == 'success' %}
-                            <span class="px-2.5 py-0.5 rounded text-xs bg-emerald-950 text-emerald-300 border border-emerald-800 font-semibold">Успешно завершена</span>
+                            <span class="status-pill status-pill-ok">Успешно завершена</span>
                         {% elif task.status == 'running' %}
-                            <span class="px-2.5 py-0.5 rounded text-xs bg-blue-950 text-blue-300 border border-blue-800 font-semibold animate-pulse">Выполняется (LIVE)...</span>
+                            <span class="status-pill status-pill-info">Выполняется…</span>
                         {% elif task.status == 'partial' %}
-                            <span class="px-2.5 py-0.5 rounded text-xs bg-amber-950 text-amber-300 border border-amber-800 font-semibold">Завершена частично с ошибками</span>
+                            <span class="status-pill status-pill-warn">Завершена частично с ошибками</span>
                         {% elif task.status == 'failed' %}
-                            <span class="px-2.5 py-0.5 rounded text-xs bg-red-950 text-red-300 border border-red-800 font-semibold">Ошибка выполнения</span>
+                            <span class="status-pill status-pill-err">Ошибка выполнения</span>
                         {% elif task.status == 'canceled' %}
-                            <span class="px-2.5 py-0.5 rounded text-xs bg-slate-800 text-amber-400 border border-amber-800 font-semibold">Прервана пользователем</span>
+                            <span class="status-pill status-pill-warn">Прервана пользователем</span>
                         {% else %}
-                            <span class="px-2.5 py-0.5 rounded text-xs bg-slate-800 text-slate-300">В очереди</span>
+                            <span class="status-pill status-pill-neutral">В очереди</span>
                         {% endif %}
                     </span>
                     {% if task.status in ('running', 'pending') %}
-                    <form action="{{ url_for('cancel_task_view', task_id=task.id) }}" method="POST" onsubmit="return confirm('Вы уверены, что хотите прервать выполнение задачи?');" class="inline shrink-0">
-                        <button type="submit" class="px-2.5 py-1 bg-red-900/60 hover:bg-red-600 text-red-200 hover:text-white text-[11px] font-semibold rounded border border-red-700/80 transition flex items-center gap-1 cursor-pointer">
-                            <i class="fa-solid fa-stop"></i> <span>Прервать задачу</span>
+                    <form action="{{ url_for('cancel_task_view', task_id=task.id) }}" method="POST"
+                          data-confirm="Прервать текущее выполнение задачи #{{ task.id }}?"
+                          data-confirm-title="Прервать задачу?"
+                          data-confirm-btn="Прервать"
+                          data-confirm-danger="1"
+                          class="inline shrink-0">
+                        <button type="submit" class="app-btn-danger-soft px-2.5 py-1 text-xs font-semibold rounded-md inline-flex items-center gap-1.5 cursor-pointer">
+                            <i class="fa-solid fa-stop"></i> <span>Прервать</span>
                         </button>
                     </form>
                     {% else %}
-                    <form action="{{ url_for('delete_task_view', task_id=task.id) }}" method="POST" onsubmit="return confirm('Удалить задачу #{{ task.id }} из истории?');" class="inline shrink-0">
-                        <button type="submit" class="px-2.5 py-1 bg-slate-800 hover:bg-red-950/80 text-slate-400 hover:text-red-300 text-[11px] font-semibold rounded border border-slate-700 hover:border-red-800 transition flex items-center gap-1 cursor-pointer">
-                            <i class="fa-solid fa-trash-can"></i> <span>Удалить задачу</span>
+                    <form action="{{ url_for('delete_task_view', task_id=task.id) }}" method="POST"
+                          data-confirm="Удалить задачу #{{ task.id }} и её лог из истории?"
+                          data-confirm-title="Удалить задачу?"
+                          data-confirm-btn="Удалить"
+                          data-confirm-danger="1"
+                          class="inline shrink-0">
+                        <button type="submit" class="app-btn-secondary px-2.5 py-1 text-xs font-medium rounded-md inline-flex items-center gap-1.5 cursor-pointer hover:text-red-400">
+                            <i class="fa-solid fa-trash-can"></i> <span>Удалить</span>
                         </button>
                     </form>
                     {% endif %}
                 </div>
                 <h1 class="text-lg sm:text-xl font-bold text-white tracking-tight break-words leading-snug">{{ task.summary }}</h1>
-                <p class="text-xs text-slate-400 mt-1.5 flex flex-wrap gap-x-2 gap-y-1">
+                <p class="text-xs text-slate-400 mt-1.5 flex flex-wrap gap-x-2.5 gap-y-1 tabular-nums">
                     <span>Запущена: <span class="text-slate-300 font-mono">{{ task.created_at.strftime('%d.%m.%Y %H:%M:%S') }}</span></span>
-                    <span class="text-slate-600">|</span>
+                    <span class="text-slate-600">·</span>
                     <span>Инициатор: <span class="text-slate-300 font-mono">{{ task.user.username if task.user else 'System' }}</span></span>
                     {% if task.finished_at %}
-                    <span class="text-slate-600">|</span>
+                    <span class="text-slate-600">·</span>
                     <span>Завершена: <span class="text-slate-300 font-mono">{{ task.finished_at.strftime('%H:%M:%S') }}</span></span>
                     {% endif %}
                 </p>
             </div>
 
-            <div class="flex items-center justify-around sm:justify-center gap-4 bg-slate-950 border border-slate-800 px-4 py-3 rounded-lg text-center w-full md:w-auto shrink-0">
+            <div class="flex items-center justify-around sm:justify-center gap-5 app-card-subtle px-5 py-3 text-center w-full md:w-auto shrink-0 tabular-nums">
                 <div class="flex-1 sm:flex-initial">
-                    <div class="text-[10px] text-slate-500 uppercase font-semibold">Цели</div>
+                    <div class="text-xs text-slate-400">Цели</div>
                     <div class="text-lg font-bold text-white font-mono">{{ task.target_count }}</div>
                 </div>
-                <div class="h-6 w-px bg-slate-800"></div>
+                <div class="h-7 w-px bg-slate-800"></div>
                 <div class="flex-1 sm:flex-initial">
-                    <div class="text-[10px] text-emerald-500 uppercase font-semibold">Успех</div>
+                    <div class="text-xs text-emerald-400">Успех</div>
                     <div class="text-lg font-bold text-emerald-400 font-mono">{{ task.success_count }}</div>
                 </div>
-                <div class="h-6 w-px bg-slate-800"></div>
+                <div class="h-7 w-px bg-slate-800"></div>
                 <div class="flex-1 sm:flex-initial">
-                    <div class="text-[10px] text-red-500 uppercase font-semibold">Ошибки</div>
+                    <div class="text-xs text-red-400">Ошибки</div>
                     <div class="text-lg font-bold text-red-400 font-mono">{{ task.failed_count }}</div>
                 </div>
             </div>
@@ -81,101 +89,103 @@
 
         <!-- Retry Failed Hosts Action Banner -->
         {% if task.failed_count > 0 and task.status in ('failed', 'partial', 'success', 'canceled') %}
-        <div class="mt-5 p-4 rounded-xl bg-red-950/40 border border-red-800/80 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 shadow-sm">
-            <div class="flex items-center gap-3 cursor-pointer group" onclick="filterHostBreakdown('fail'); document.getElementById('hosts-breakdown-card')?.scrollIntoView({behavior: 'smooth'});" title="Нажмите, чтобы просмотреть хосты с ошибками в таблице ниже">
-                <div class="w-11 h-11 rounded-lg bg-red-500/20 border border-red-500/40 flex items-center justify-center text-red-400 text-lg shrink-0 group-hover:scale-105 transition">
+        <div class="mt-5 p-4 rounded-xl status-pill-err border flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+            <div class="flex items-center gap-3 cursor-pointer" onclick="filterHostBreakdown('fail'); document.getElementById('hosts-breakdown-card')?.scrollIntoView({behavior: 'smooth'});" title="Показать хосты с ошибками ниже">
+                <div class="w-10 h-10 rounded-lg bg-red-950/60 border border-red-800 flex items-center justify-center text-red-400 text-base shrink-0">
                     <i class="fa-solid fa-triangle-exclamation"></i>
                 </div>
                 <div>
-                    <div class="text-sm font-bold text-white flex items-center gap-2">
-                        <span>Найдено ошибок: <span class="text-red-400 font-mono font-bold">{{ task.failed_count }}</span> хостов</span>
-                        <span class="text-[11px] font-normal text-red-300 bg-red-950/80 px-2 py-0.5 rounded border border-red-800/60 hidden sm:inline group-hover:bg-red-900 transition">показать в таблице ↓</span>
+                    <div class="text-sm font-bold flex items-center gap-2 flex-wrap">
+                        <span>Ошибок: <span class="font-mono tabular-nums">{{ task.failed_count }}</span> хостов</span>
+                        <span class="text-xs font-normal underline opacity-85">показать в таблице ↓</span>
                     </div>
-                    <div class="text-xs text-slate-300 mt-0.5">
-                        Вы можете повторно запустить операцию только на этих проблемных серверах
+                    <div class="text-xs opacity-85 mt-0.5">
+                        Можно повторно запустить операцию только на проблемных серверах
                     </div>
                 </div>
             </div>
 
-            <div class="flex flex-wrap items-center gap-2.5 w-full md:w-auto">
+            <div class="flex flex-wrap items-center gap-2 w-full md:w-auto">
                 {% if task.task_type in ('user_create', 'user_delete') %}
                 <form action="{{ url_for('task_open_failed_in_user_ops', task_id=task.id) }}" method="POST" class="inline">
-                    <button type="submit" class="px-3.5 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white text-xs font-semibold rounded-lg border border-slate-700 transition flex items-center gap-1.5" title="Открыть мастер создания пользователей с предвыбранными ошибочными хостами">
-                        <i class="fa-solid fa-sliders text-purple-400"></i>
+                    <button type="submit" class="app-btn-secondary px-3.5 py-2 text-xs font-semibold rounded-lg inline-flex items-center gap-1.5 cursor-pointer">
+                        <i class="fa-solid fa-sliders"></i>
                         <span>Открыть в мастере</span>
                     </button>
                 </form>
                 {% endif %}
 
-                <form action="{{ url_for('task_retry_failed', task_id=task.id) }}" method="POST" onsubmit="return confirm('Запустить повторное выполнение на ошибочных хостах ({{ task.failed_count }} шт.)?');" class="inline">
-                    <button type="submit" class="px-4 py-2 bg-red-600 hover:bg-red-500 text-white text-xs font-semibold rounded-lg shadow-md shadow-red-950/50 transition flex items-center gap-2">
+                <form action="{{ url_for('task_retry_failed', task_id=task.id) }}" method="POST"
+                      data-confirm="Запустить повторное выполнение на {{ task.failed_count }} ошибочных хостах?"
+                      data-confirm-title="Повторить для ошибок?"
+                      data-confirm-btn="Повторить"
+                      class="inline">
+                    <button type="submit" class="app-btn-primary px-4 py-2 text-xs font-semibold rounded-lg inline-flex items-center gap-2 cursor-pointer">
                         <i class="fa-solid fa-rotate-right"></i>
-                        <span>Повторить для ошибок ({{ task.failed_count }})</span>
+                        <span>Повторить ({{ task.failed_count }})</span>
                     </button>
                 </form>
             </div>
         </div>
         {% endif %}
 
-        <!-- Host Breakdown Table if available -->
+        <!-- Host Breakdown Table -->
         {% if task.details %}
         <div class="mt-6" id="hosts-breakdown-card">
             <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 mb-3">
-                <h2 class="text-sm font-bold text-white uppercase tracking-wider flex items-center gap-2">
-                    <i class="fa-solid fa-network-wired text-slate-400"></i> Результаты по хостам
-                </h2>
-                <div class="flex items-center gap-2 text-xs">
-                    <button type="button" id="btn-filter-all" onclick="filterHostBreakdown('all')" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-white font-medium border border-slate-700 transition ring-2 ring-indigo-500">
+                <h2 class="text-sm font-bold text-white">Результаты по хостам</h2>
+                <div class="inline-flex items-center gap-1 p-1 app-card-subtle text-xs tabular-nums">
+                    <button type="button" id="btn-filter-all" onclick="filterHostBreakdown('all')" class="px-2.5 py-1 rounded-md app-btn-primary font-medium cursor-pointer">
                         Все ({{ task.target_count if task.target_count and task.target_count > (task.details|length) else task.details|length }})
                     </button>
                     {% if task.failed_count > 0 %}
-                    <button type="button" id="btn-filter-fail" onclick="filterHostBreakdown('fail')" class="px-2.5 py-1 rounded bg-red-950/80 hover:bg-red-900 text-red-300 font-medium border border-red-800 transition">
+                    <button type="button" id="btn-filter-fail" onclick="filterHostBreakdown('fail')" class="px-2.5 py-1 rounded-md app-btn-ghost font-medium text-red-400 cursor-pointer">
                         Ошибки ({{ task.failed_count }})
                     </button>
                     {% endif %}
-                    <button type="button" id="btn-filter-ok" onclick="filterHostBreakdown('ok')" class="px-2.5 py-1 rounded bg-slate-900 hover:bg-slate-800 text-slate-400 hover:text-white font-medium border border-slate-800 transition">
+                    <button type="button" id="btn-filter-ok" onclick="filterHostBreakdown('ok')" class="px-2.5 py-1 rounded-md app-btn-ghost font-medium cursor-pointer">
                         Успех ({{ task.success_count }})
                     </button>
                 </div>
             </div>
             <div class="overflow-x-auto max-h-72 border border-slate-800 rounded-lg">
                 <table class="w-full text-left text-xs text-slate-300">
-                    <thead class="bg-slate-950 text-slate-400 uppercase text-[10px] tracking-wider sticky top-0">
+                    <thead class="bg-slate-950 text-slate-400 font-semibold sticky top-0 border-b border-slate-800">
                         <tr>
                             <th class="py-2.5 px-3">Хост</th>
                             <th class="py-2.5 px-3">Статус</th>
                             <th class="py-2.5 px-3">Сводка Ansible</th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-slate-800/80">
+                    <tbody class="divide-y divide-slate-800">
                         {% for host_name, res in task.details.items() %}
                         <tr class="hover:bg-slate-800/40 transition host-breakdown-row" data-status="{{ 'ok' if res.status == 'ok' else 'fail' }}">
-                            <td class="py-2 px-3 font-semibold text-white">{{ host_name }}</td>
-                            <td class="py-2 px-3">
+                            <td class="py-2.5 px-3 font-semibold text-white">{{ host_name }}</td>
+                            <td class="py-2.5 px-3 whitespace-nowrap">
                                 {% if res.status == 'ok' %}
-                                    <span class="text-emerald-400 font-semibold"><i class="fa-solid fa-circle-check"></i> OK</span>
+                                    <span class="text-emerald-400 font-semibold"><i class="fa-solid fa-circle-check mr-1"></i>OK</span>
                                 {% elif res.status == 'unreachable' %}
-                                    <span class="text-red-400 font-semibold"><i class="fa-solid fa-circle-xmark"></i> Unreachable</span>
+                                    <span class="text-red-400 font-semibold"><i class="fa-solid fa-circle-xmark mr-1"></i>Unreachable</span>
                                 {% else %}
-                                    <span class="text-amber-400 font-semibold"><i class="fa-solid fa-triangle-exclamation"></i> {{ res.status }}</span>
+                                    <span class="text-amber-400 font-semibold"><i class="fa-solid fa-triangle-exclamation mr-1"></i>{{ res.status }}</span>
                                 {% endif %}
                             </td>
-                            <td class="py-2 px-3 font-mono text-xs">
+                            <td class="py-2.5 px-3 font-mono text-xs">
                                 {% if res.status != 'ok' and res.error %}
-                                    <span class="text-red-400 font-semibold flex items-center gap-1.5">
+                                    <span class="text-red-400 font-semibold inline-flex items-center gap-1.5">
                                         <i class="fa-solid fa-triangle-exclamation text-[11px]"></i>
                                         <span>{{ res.error }}</span>
                                     </span>
-                                    <span class="text-[10px] text-slate-500 block mt-0.5">{{ res.summary }}</span>
+                                    <span class="text-xs text-slate-500 block mt-0.5">{{ res.summary }}</span>
                                 {% else %}
                                     {% if res.matched_profile %}
-                                        <span class="text-emerald-400 font-semibold flex items-center gap-1.5">
+                                        <span class="text-emerald-400 font-semibold inline-flex items-center gap-1.5">
                                             <i class="fa-solid fa-key text-[11px]"></i>
                                             <span>{{ res.matched_profile }} ({{ res.matched_user }})</span>
                                         </span>
-                                        <span class="text-[10px] text-slate-500 block mt-0.5">{{ res.summary or 'ok' }}</span>
+                                        <span class="text-xs text-slate-500 block mt-0.5">{{ res.summary or 'ok' }}</span>
                                     {% else %}
-                                        <span class="text-slate-400">{{ res.summary or '-' }}</span>
+                                        <span class="text-slate-400">{{ res.summary or '—' }}</span>
                                     {% endif %}
                                 {% endif %}
                             </td>
@@ -183,7 +193,7 @@
                         {% endfor %}
                         <tr id="no-hosts-match-row" style="display: none;">
                             <td colspan="3" class="py-6 text-center text-slate-500">
-                                <i class="fa-solid fa-circle-info mr-1"></i> Нет серверов, соответствующих выбранному фильтру
+                                Нет серверов, соответствующих выбранному фильтру
                             </td>
                         </tr>
                     </tbody>
@@ -192,18 +202,19 @@
         </div>
         {% endif %}
 
-        <!-- Raw Ansible Output Terminal -->
+        <!-- Raw Ansible Output Terminal (Always dark console surface via color-scheme: dark) -->
         <div class="mt-6">
             <div class="flex justify-between items-center mb-2">
-                <h2 class="text-sm font-bold text-white uppercase tracking-wider flex items-center gap-2">
-                    <i class="fa-solid fa-terminal text-red-500"></i> <span>Консольный вывод Ansible</span>
+                <h2 class="text-sm font-bold text-white flex items-center gap-2">
+                    <i class="fa-solid fa-terminal text-red-500"></i>
+                    <span>Консольный вывод Ansible</span>
                 </h2>
-                <button id="copy-logs-btn" type="button" onclick="copyLogs()" class="text-xs text-slate-400 hover:text-white px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 transition flex items-center gap-1.5 cursor-pointer">
-                    <i class="fa-regular fa-copy"></i> <span>Скопировать</span>
+                <button id="copy-logs-btn" type="button" onclick="copyLogs()" class="app-btn-secondary text-xs px-3 py-1.5 rounded-lg inline-flex items-center gap-1.5 cursor-pointer font-medium">
+                    <i class="fa-regular fa-copy"></i> <span>Скопировать лог</span>
                 </button>
             </div>
-            <div class="bg-slate-950 border border-slate-800 rounded-lg p-3 sm:p-4 font-mono text-[11px] sm:text-xs text-slate-300 overflow-x-auto max-h-[500px] select-text">
-                <pre id="raw-log-output" class="whitespace-pre-wrap break-words">{{ task.log_output or 'Ожидание вывода процесса Ansible...' }}</pre>
+            <div class="terminal-surface border rounded-lg p-3.5 sm:p-4 font-mono text-xs overflow-x-auto max-h-[520px] select-text">
+                <pre id="raw-log-output" class="whitespace-pre-wrap break-words leading-relaxed">{{ task.log_output or 'Ожидание вывода процесса Ansible...' }}</pre>
             </div>
         </div>
     </div>
@@ -221,7 +232,6 @@
                 if (resp.ok) {
                     const data = await resp.json();
 
-                    // Real-time log streaming
                     if (data.log_output) {
                         const preEl = document.getElementById('raw-log-output');
                         if (preEl && preEl.textContent !== data.log_output) {
@@ -244,7 +254,6 @@
             }
         }
 
-        // Trigger immediate fetch, then poll every 1 second
         fetchTaskUpdate();
         const intervalId = setInterval(fetchTaskUpdate, 1000);
     }
@@ -258,22 +267,17 @@
         function showSuccess() {
             if (btn) {
                 const originalHtml = btn.innerHTML;
-                btn.innerHTML = '<i class="fa-solid fa-check text-emerald-400"></i> <span class="text-emerald-400 font-semibold">Скопировано!</span>';
-                btn.classList.add('border-emerald-500/50');
+                btn.innerHTML = '<i class="fa-solid fa-check text-emerald-400"></i> <span>Скопировано</span>';
                 setTimeout(() => {
                     btn.innerHTML = originalHtml;
-                    btn.classList.remove('border-emerald-500/50');
                 }, 2000);
             }
+            if (window.AppUI) AppUI.showToast('Лог скопирован в буфер обмена', 'success');
         }
 
-        // 1. Try modern Clipboard API if supported and in secure context
         if (navigator.clipboard && window.isSecureContext) {
-            navigator.clipboard.writeText(text).then(showSuccess).catch(() => {
-                fallbackCopy(text, showSuccess);
-            });
+            navigator.clipboard.writeText(text).then(showSuccess).catch(() => fallbackCopy(text, showSuccess));
         } else {
-            // 2. Fallback for HTTP / non-secure contexts (e.g. access by direct IP)
             fallbackCopy(text, showSuccess);
         }
     }
@@ -288,10 +292,7 @@
         textArea.focus();
         textArea.select();
         try {
-            const successful = document.execCommand('copy');
-            if (successful && callback) {
-                callback();
-            }
+            if (document.execCommand('copy') && callback) callback();
         } catch (err) {
             console.error('Fallback copy failed:', err);
         }
@@ -323,9 +324,11 @@
         Object.entries(buttons).forEach(([k, btn]) => {
             if (!btn) return;
             if (k === status) {
-                btn.classList.add('ring-2', 'ring-indigo-500');
+                btn.classList.remove('app-btn-ghost');
+                btn.classList.add('app-btn-primary');
             } else {
-                btn.classList.remove('ring-2', 'ring-indigo-500');
+                btn.classList.remove('app-btn-primary');
+                btn.classList.add('app-btn-ghost');
             }
         });
     }

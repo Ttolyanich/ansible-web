@@ -1,73 +1,34 @@
 <!DOCTYPE html>
-<html lang="ru" class="dark">
+<html lang="ru">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
+    <meta name="color-scheme" content="light dark">
+    <script>
+        (function() {
+            var stored = null;
+            try { stored = localStorage.getItem('color-scheme'); } catch (e) {}
+            var scheme = (stored === 'light' || stored === 'dark') ? stored : 'light dark';
+            var meta = document.querySelector('meta[name="color-scheme"]');
+            if (meta) meta.setAttribute('content', scheme);
+            var resolved = scheme === 'light dark'
+                ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+                : scheme;
+            document.documentElement.classList.toggle('dark', resolved === 'dark');
+        })();
+    </script>
     <title>{% block title %}Ansible Web Console{% endblock %} - Ansible & Zabbix Control</title>
     <!-- Favicon -->
     <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
     <link rel="alternate icon" href="{{ url_for('static', filename='favicon.svg') }}">
-    <!-- Tailwind CSS CDN -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script>
-        tailwind.config = {
-            darkMode: 'class',
-            theme: {
-                extend: {
-                    colors: {
-                        dark: {
-                            900: '#0f172a',
-                            800: '#1e293b',
-                            700: '#334155',
-                            600: '#475569'
-                        }
-                    }
-                }
-            }
-        }
-    </script>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <style>
-        /* Custom scrollbar */
-        ::-webkit-scrollbar { width: 8px; height: 8px; }
-        ::-webkit-scrollbar-track { background: #0f172a; }
-        ::-webkit-scrollbar-thumb { background: #334155; border-radius: 4px; }
-        ::-webkit-scrollbar-thumb:hover { background: #475569; }
-        .terminal-box {
-            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
-        }
-
-        /* Sidebar transitions and collapsed states */
-        #sidebar {
-            transition: transform 0.25s ease-in-out, width 0.25s ease-in-out;
-        }
-        @media (min-width: 1024px) {
-            #sidebar.sidebar-collapsed {
-                width: 4.5rem !important; /* 72px */
-            }
-            #sidebar.sidebar-collapsed .sidebar-text,
-            #sidebar.sidebar-collapsed .sidebar-user-details,
-            #sidebar.sidebar-collapsed .sidebar-badge {
-                display: none !important;
-            }
-            #sidebar.sidebar-collapsed .nav-item {
-                justify-content: center !important;
-                padding-left: 0 !important;
-                padding-right: 0 !important;
-            }
-            #sidebar.sidebar-collapsed .nav-item i {
-                margin-right: 0 !important;
-                font-size: 1.15rem;
-            }
-            #sidebar.sidebar-collapsed #sidebar-toggle i {
-                transform: rotate(180deg);
-            }
-        }
-    </style>
+    <!-- Local Compiled Stylesheets (Zero External CDN) -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/tailwind.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='vendor/fontawesome/css/all.min.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
     {% block extra_head %}{% endblock %}
 </head>
-<body class="bg-slate-950 text-slate-100 min-h-screen flex font-sans antialiased">
+<body class="min-h-screen flex font-sans antialiased overflow-x-clip">
     <!-- Inline script to prevent sidebar flickering on load (desktop only) -->
     <script>
         (function() {
@@ -79,10 +40,10 @@
 
     {% if current_user.is_authenticated %}
     <!-- Mobile Sidebar Backdrop (Off-canvas) -->
-    <div id="mobile-backdrop" onclick="closeMobileSidebar()" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-40 hidden opacity-0 transition-opacity duration-300 lg:hidden"></div>
+    <div id="mobile-backdrop" onclick="closeMobileSidebar()" class="fixed inset-0 bg-black/55 backdrop-blur-sm z-40 hidden opacity-0 transition-opacity duration-200 lg:hidden"></div>
 
     <!-- Left Sidebar Navigation -->
-    <aside id="sidebar" class="bg-slate-900 border-r border-slate-800 flex flex-col justify-between fixed inset-y-0 left-0 h-full max-h-screen z-50 w-72 max-w-[85vw] shrink-0 transition-transform duration-300 ease-in-out -translate-x-full lg:translate-x-0 lg:sticky lg:top-0 lg:h-screen lg:w-64 lg:max-h-screen lg:inset-auto overflow-y-auto">
+    <aside id="sidebar" class="flex flex-col justify-between fixed inset-y-0 left-0 h-full max-h-screen z-50 w-72 max-w-[85vw] shrink-0 -translate-x-full lg:translate-x-0 lg:sticky lg:top-0 lg:h-screen lg:w-64 lg:max-h-screen lg:inset-auto overflow-y-auto">
         <script>
             if (window.innerWidth >= 1024 && localStorage.getItem('sidebar_collapsed') === 'true') {
                 document.getElementById('sidebar').classList.add('sidebar-collapsed');
@@ -93,24 +54,28 @@
         <div>
             <!-- Header / Brand -->
             <div class="h-16 flex items-center justify-between px-4 border-b border-slate-800">
-                <a href="{{ url_for('dashboard') }}" class="flex items-center space-x-3 text-red-500 hover:text-red-400 transition overflow-hidden">
-                    <i class="fa-solid fa-terminal text-2xl shrink-0"></i>
-                    <span class="sidebar-text font-bold text-lg tracking-tight text-white whitespace-nowrap">Ansible<span class="text-red-500">Web</span></span>
+                <a href="{{ url_for('dashboard') }}" class="flex items-center gap-2.5 overflow-hidden group">
+                    <span class="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 app-btn-primary">
+                        <i class="fa-solid fa-terminal text-sm"></i>
+                    </span>
+                    <span class="sidebar-text font-bold text-base tracking-tight text-white whitespace-nowrap">Ansible<span class="text-red-500">Web</span></span>
                 </a>
                 <!-- Mobile Close Button -->
-                <button type="button" onclick="closeMobileSidebar()" class="lg:hidden text-slate-400 hover:text-white p-2 rounded-lg hover:bg-slate-800 transition" title="Закрыть меню">
-                    <i class="fa-solid fa-xmark text-lg"></i>
+                <button type="button" onclick="closeMobileSidebar()" class="lg:hidden app-btn-ghost p-2 rounded-lg cursor-pointer" title="Закрыть меню" aria-label="Закрыть меню">
+                    <i class="fa-solid fa-xmark text-base"></i>
                 </button>
                 <!-- Desktop Collapse Button -->
-                <button type="button" id="sidebar-toggle" onclick="toggleSidebar()" title="Свернуть / Развернуть панель" class="hidden lg:block text-slate-400 hover:text-white p-1.5 rounded-lg hover:bg-slate-800 transition">
-                    <i class="fa-solid fa-angles-left text-sm transition-transform duration-300"></i>
+                <button type="button" id="sidebar-toggle" onclick="toggleSidebar()" title="Свернуть или развернуть панель" aria-label="Свернуть или развернуть панель" class="hidden lg:inline-flex items-center justify-center app-btn-ghost p-1.5 rounded-lg cursor-pointer">
+                    <i class="fa-solid fa-angles-left text-xs transition-transform duration-200"></i>
                 </button>
             </div>
 
             <!-- User Info Badge in Sidebar -->
-            <div class="p-3 border-b border-slate-800/80">
-                <div class="bg-slate-950/60 border border-slate-800 rounded-lg p-2.5 flex items-center space-x-3">
-                    <i class="fa-solid fa-circle-user text-2xl text-indigo-400 shrink-0"></i>
+            <div class="p-3 border-b border-slate-800">
+                <div class="app-card-subtle p-2.5 flex items-center gap-2.5">
+                    <div class="w-8 h-8 rounded-full flex items-center justify-center shrink-0 status-pill-info text-xs font-bold">
+                        <i class="fa-solid fa-user text-xs"></i>
+                    </div>
                     <div class="sidebar-user-details min-w-0 flex-1">
                         <div class="text-xs font-semibold text-white truncate flex items-center gap-1.5" title="{{ current_user.display_label }} ({{ current_user.username }})">
                             <span>{{ current_user.display_label }}</span>
@@ -118,68 +83,68 @@
                             <i class="fa-brands fa-windows text-[11px] text-sky-400 shrink-0" title="Вход через Active Directory"></i>
                             {% endif %}
                         </div>
-                        <div class="text-[10px] font-mono text-slate-400 flex items-center gap-1.5 mt-0.5">
-                            <span class="w-1.5 h-1.5 rounded-full {% if current_user.is_admin %}bg-purple-400{% elif current_user.is_linux_admin %}bg-amber-400{% elif current_user.is_windows_admin %}bg-sky-400{% elif current_user.is_operator %}bg-blue-400{% else %}bg-slate-400{% endif %}"></span>
-                            <span>{{ current_user.role_title }}</span>
+                        <div class="text-xs text-slate-400 flex items-center gap-1.5 mt-0.5 truncate">
+                            <span class="w-1.5 h-1.5 rounded-full shrink-0 {% if current_user.is_admin %}bg-purple-500{% elif current_user.is_linux_admin %}bg-amber-500{% elif current_user.is_windows_admin %}bg-sky-500{% elif current_user.is_operator %}bg-blue-500{% else %}bg-slate-400{% endif %}"></span>
+                            <span class="truncate">{{ current_user.role_title }}</span>
                         </div>
                     </div>
                 </div>
             </div>
 
             <!-- Navigation Links -->
-            <nav class="p-3 space-y-1.5 text-xs font-medium">
-                <a href="{{ url_for('dashboard') }}" title="Дашборд" class="nav-item flex items-center px-3 py-2.5 rounded-lg transition {% if request.endpoint == 'dashboard' %}bg-red-600 text-white font-semibold shadow-md shadow-red-950/40{% else %}text-slate-300 hover:bg-slate-800 hover:text-white{% endif %}">
+            <nav class="p-3 space-y-1 text-[13px] font-medium" aria-label="Основная навигация">
+                <a href="{{ url_for('dashboard') }}" title="Дашборд" class="nav-item flex items-center px-3 py-2 rounded-lg {% if request.endpoint == 'dashboard' %}nav-item-active{% endif %}">
                     <i class="fa-solid fa-gauge-high mr-3 text-sm w-5 text-center shrink-0"></i>
                     <span class="sidebar-text whitespace-nowrap">Дашборд</span>
                 </a>
 
-                <a href="{{ url_for('hosts_view') }}" title="Хосты & Инвентарь" class="nav-item flex items-center px-3 py-2.5 rounded-lg transition {% if request.endpoint in ['hosts_view', 'host_detail'] %}bg-red-600 text-white font-semibold shadow-md shadow-red-950/40{% else %}text-slate-300 hover:bg-slate-800 hover:text-white{% endif %}">
+                <a href="{{ url_for('hosts_view') }}" title="Хосты и инвентарь" class="nav-item flex items-center px-3 py-2 rounded-lg {% if request.endpoint in ['hosts_view', 'host_detail'] %}nav-item-active{% endif %}">
                     <i class="fa-solid fa-server mr-3 text-sm w-5 text-center shrink-0"></i>
                     <span class="sidebar-text whitespace-nowrap">Хосты</span>
                 </a>
 
-                <a href="{{ url_for('custom_groups_view') }}" title="Внутренние группы & Метки" class="nav-item flex items-center px-3 py-2.5 rounded-lg transition {% if request.endpoint == 'custom_groups_view' %}bg-red-600 text-white font-semibold shadow-md shadow-red-950/40{% else %}text-slate-300 hover:bg-slate-800 hover:text-white{% endif %}">
+                <a href="{{ url_for('custom_groups_view') }}" title="Внутренние группы и метки" class="nav-item flex items-center px-3 py-2 rounded-lg {% if request.endpoint == 'custom_groups_view' %}nav-item-active{% endif %}">
                     <i class="fa-solid fa-tags mr-3 text-sm w-5 text-center shrink-0"></i>
-                    <span class="sidebar-text whitespace-nowrap">Метки & Группы</span>
+                    <span class="sidebar-text whitespace-nowrap">Метки и группы</span>
                 </a>
 
-                <a href="{{ url_for('staff_view') }}" title="Каталог сотрудников" class="nav-item flex items-center px-3 py-2.5 rounded-lg transition {% if request.endpoint == 'staff_view' %}bg-red-600 text-white font-semibold shadow-md shadow-red-950/40{% else %}text-slate-300 hover:bg-slate-800 hover:text-white{% endif %}">
+                <a href="{{ url_for('staff_view') }}" title="Каталог сотрудников" class="nav-item flex items-center px-3 py-2 rounded-lg {% if request.endpoint == 'staff_view' %}nav-item-active{% endif %}">
                     <i class="fa-solid fa-id-badge mr-3 text-sm w-5 text-center shrink-0"></i>
                     <span class="sidebar-text whitespace-nowrap">Сотрудники</span>
                 </a>
 
-                <a href="{{ url_for('user_ops_view') }}" title="Управление доступом" class="nav-item flex items-center px-3 py-2.5 rounded-lg transition {% if request.endpoint == 'user_ops_view' %}bg-red-600 text-white font-semibold shadow-md shadow-red-950/40{% else %}text-slate-300 hover:bg-slate-800 hover:text-white{% endif %}">
+                <a href="{{ url_for('user_ops_view') }}" title="Управление доступом" class="nav-item flex items-center px-3 py-2 rounded-lg {% if request.endpoint == 'user_ops_view' %}nav-item-active{% endif %}">
                     <i class="fa-solid fa-user-shield mr-3 text-sm w-5 text-center shrink-0"></i>
                     <span class="sidebar-text whitespace-nowrap">Учетные записи</span>
                 </a>
 
-                <a href="{{ url_for('playbooks_view') }}" title="Плейбуки & Автоматизация" class="nav-item flex items-center px-3 py-2.5 rounded-lg transition {% if request.endpoint in ['playbooks_view', 'playbook_new', 'playbook_edit', 'playbook_run'] %}bg-red-600 text-white font-semibold shadow-md shadow-red-950/40{% else %}text-slate-300 hover:bg-slate-800 hover:text-white{% endif %}">
+                <a href="{{ url_for('playbooks_view') }}" title="Плейбуки и автоматизация" class="nav-item flex items-center px-3 py-2 rounded-lg {% if request.endpoint in ['playbooks_view', 'playbook_new', 'playbook_edit', 'playbook_run'] %}nav-item-active{% endif %}">
                     <i class="fa-solid fa-book-bookmark mr-3 text-sm w-5 text-center shrink-0"></i>
                     <span class="sidebar-text whitespace-nowrap">Плейбуки</span>
                 </a>
 
-                <a href="{{ url_for('tasks_view') }}" title="Задачи & Логи" class="nav-item flex items-center px-3 py-2.5 rounded-lg transition {% if request.endpoint in ['tasks_view', 'task_detail'] %}bg-red-600 text-white font-semibold shadow-md shadow-red-950/40{% else %}text-slate-300 hover:bg-slate-800 hover:text-white{% endif %}">
+                <a href="{{ url_for('tasks_view') }}" title="Задачи и логи" class="nav-item flex items-center px-3 py-2 rounded-lg {% if request.endpoint in ['tasks_view', 'task_detail'] %}nav-item-active{% endif %}">
                     <i class="fa-solid fa-list-check mr-3 text-sm w-5 text-center shrink-0"></i>
-                    <span class="sidebar-text whitespace-nowrap">Задачи & Логи</span>
+                    <span class="sidebar-text whitespace-nowrap">Задачи и логи</span>
                 </a>
 
                 {% if current_user.is_admin %}
-                <div class="pt-3 mt-3 border-t border-slate-800/80">
-                    <div class="sidebar-text px-3 mb-1.5 text-[10px] uppercase font-mono tracking-wider text-slate-500 font-bold">
+                <div class="pt-3 mt-3 border-t border-slate-800 space-y-1">
+                    <div class="sidebar-text px-3 pb-1 text-xs text-slate-500 font-semibold">
                         Администрирование
                     </div>
 
-                    <a href="{{ url_for('credentials_view') }}" title="Ключи SSH" class="nav-item flex items-center px-3 py-2.5 rounded-lg transition {% if request.endpoint == 'credentials_view' %}bg-red-600 text-white font-semibold shadow-md shadow-red-950/40{% else %}text-slate-300 hover:bg-slate-800 hover:text-white{% endif %}">
+                    <a href="{{ url_for('credentials_view') }}" title="Ключи SSH" class="nav-item flex items-center px-3 py-2 rounded-lg {% if request.endpoint == 'credentials_view' %}nav-item-active{% endif %}">
                         <i class="fa-solid fa-key mr-3 text-sm w-5 text-center shrink-0"></i>
                         <span class="sidebar-text whitespace-nowrap">Ключи SSH</span>
                     </a>
 
-                    <a href="{{ url_for('users_view') }}" title="Пользователи панели" class="nav-item flex items-center px-3 py-2.5 rounded-lg transition {% if request.endpoint == 'users_view' %}bg-red-600 text-white font-semibold shadow-md shadow-red-950/40{% else %}text-slate-300 hover:bg-slate-800 hover:text-white{% endif %}">
+                    <a href="{{ url_for('users_view') }}" title="Пользователи панели" class="nav-item flex items-center px-3 py-2 rounded-lg {% if request.endpoint == 'users_view' %}nav-item-active{% endif %}">
                         <i class="fa-solid fa-users-gear mr-3 text-sm w-5 text-center shrink-0"></i>
                         <span class="sidebar-text whitespace-nowrap">Пользователи</span>
                     </a>
 
-                    <a href="{{ url_for('settings_view') }}" title="Настройки Zabbix" class="nav-item flex items-center px-3 py-2.5 rounded-lg transition {% if request.endpoint == 'settings_view' %}bg-red-600 text-white font-semibold shadow-md shadow-red-950/40{% else %}text-slate-300 hover:bg-slate-800 hover:text-white{% endif %}">
+                    <a href="{{ url_for('settings_view') }}" title="Настройки Zabbix" class="nav-item flex items-center px-3 py-2 rounded-lg {% if request.endpoint == 'settings_view' %}nav-item-active{% endif %}">
                         <i class="fa-solid fa-sliders mr-3 text-sm w-5 text-center shrink-0"></i>
                         <span class="sidebar-text whitespace-nowrap">Настройки</span>
                     </a>
@@ -188,9 +153,20 @@
             </nav>
         </div>
 
-        <!-- Bottom Section: Logout -->
-        <div class="p-3 border-t border-slate-800">
-            <a href="{{ url_for('logout') }}" title="Выйти из системы" class="nav-item flex items-center px-3 py-2 rounded-lg text-slate-400 hover:bg-red-950/50 hover:text-red-400 transition text-xs font-semibold">
+        <!-- Bottom Section: Theme Toggle + Logout -->
+        <div class="p-3 border-t border-slate-800 space-y-1">
+            <button type="button" onclick="AppUI.toggleColorScheme()" title="Переключить светлую или тёмную тему" class="nav-item w-full flex items-center px-3 py-2 rounded-lg text-[13px] font-medium cursor-pointer">
+                <span class="theme-icon-light items-center mr-3 w-5 justify-center shrink-0 text-amber-400">
+                    <i class="fa-solid fa-sun text-sm"></i>
+                </span>
+                <span class="theme-icon-dark items-center mr-3 w-5 justify-center shrink-0 text-indigo-400">
+                    <i class="fa-solid fa-moon text-sm"></i>
+                </span>
+                <span class="sidebar-text whitespace-nowrap theme-icon-light">Светлая тема</span>
+                <span class="sidebar-text whitespace-nowrap theme-icon-dark">Тёмная тема</span>
+            </button>
+
+            <a href="{{ url_for('logout') }}" title="Выйти из системы" class="nav-item flex items-center px-3 py-2 rounded-lg text-[13px] font-medium hover:text-red-400">
                 <i class="fa-solid fa-arrow-right-from-bracket mr-3 text-sm w-5 text-center shrink-0"></i>
                 <span class="sidebar-text whitespace-nowrap">Выйти</span>
             </a>
@@ -203,36 +179,38 @@
         {% if current_user.is_authenticated %}
         <!-- Mobile Top Navbar (Visible on mobile only) -->
         <header class="lg:hidden bg-slate-900 border-b border-slate-800 h-14 px-3 sm:px-4 flex items-center justify-between sticky top-0 z-30 shrink-0">
-            <button type="button" onclick="openMobileSidebar()" class="text-slate-300 hover:text-white p-2 rounded-lg hover:bg-slate-800 transition flex items-center justify-center -ml-1" aria-label="Открыть меню навигации">
+            <button type="button" onclick="openMobileSidebar()" class="app-btn-ghost p-2 rounded-lg flex items-center justify-center -ml-1 cursor-pointer" aria-label="Открыть меню навигации">
                 <i class="fa-solid fa-bars text-lg"></i>
             </button>
-            <a href="{{ url_for('dashboard') }}" class="flex items-center space-x-2 text-red-500 font-bold text-base">
-                <i class="fa-solid fa-terminal"></i>
+            <a href="{{ url_for('dashboard') }}" class="flex items-center gap-2 font-bold text-base">
+                <span class="w-6 h-6 rounded flex items-center justify-center app-btn-primary text-xs">
+                    <i class="fa-solid fa-terminal"></i>
+                </span>
                 <span class="text-white">Ansible<span class="text-red-500">Web</span></span>
             </a>
-            <div class="flex items-center space-x-2">
-                <span class="text-xs font-semibold text-slate-300 font-mono">{{ current_user.display_label }}</span>
-                {% if current_user.is_ldap %}
-                <i class="fa-brands fa-windows text-[10px] text-sky-400" title="Active Directory"></i>
-                {% endif %}
-                <span class="text-[10px] text-slate-400">({{ current_user.role_title }})</span>
+            <div class="flex items-center gap-2">
+                <button type="button" onclick="AppUI.toggleColorScheme()" class="app-btn-ghost p-2 rounded-lg cursor-pointer" aria-label="Переключить тему" title="Переключить тему">
+                    <span class="theme-icon-light text-amber-400"><i class="fa-solid fa-sun text-sm"></i></span>
+                    <span class="theme-icon-dark text-indigo-400"><i class="fa-solid fa-moon text-sm"></i></span>
+                </button>
+                <span class="text-xs font-semibold text-slate-300 font-mono max-w-[110px] truncate">{{ current_user.display_label }}</span>
             </div>
         </header>
         {% endif %}
 
         <!-- Floating Toast Notifications (Top-Right) -->
-        <div id="toast-container" class="fixed top-16 sm:top-5 right-0 sm:right-5 z-50 flex flex-col gap-2.5 max-w-sm w-full pointer-events-none px-3 sm:px-0">
+        <div id="toast-container" aria-live="polite" class="fixed top-16 sm:top-5 right-0 sm:right-5 z-50 flex flex-col gap-2.5 max-w-sm w-full pointer-events-none px-3 sm:px-0">
             {% with messages = get_flashed_messages(with_categories=true) %}
                 {% if messages %}
                     {% for category, message in messages %}
-                        <div class="toast-item pointer-events-auto flex items-start space-x-3 p-3.5 rounded-xl border shadow-2xl backdrop-blur-md transition-all duration-300 transform translate-x-0 opacity-100 {% if category == 'error' or category == 'danger' %}bg-red-950/95 border-red-800 text-red-100 shadow-red-950/50{% elif category == 'success' %}bg-emerald-950/95 border-emerald-800 text-emerald-100 shadow-emerald-950/50{% elif category == 'warning' %}bg-amber-950/95 border-amber-800 text-amber-100 shadow-amber-950/50{% else %}bg-slate-900/95 border-slate-700 text-slate-100 shadow-slate-950/50{% endif %}">
+                        <div class="toast-item pointer-events-auto flex items-start gap-3 p-3.5 rounded-xl border shadow-lg {% if category == 'error' or category == 'danger' %}status-pill-err{% elif category == 'success' %}status-pill-ok{% elif category == 'warning' %}status-pill-warn{% else %}status-pill-info{% endif %}" style="transition: opacity 200ms ease-out, transform 200ms ease-out;">
                             <div class="shrink-0 mt-0.5">
-                                <i class="fa-solid {% if category == 'error' or category == 'danger' %}fa-circle-xmark text-red-400{% elif category == 'success' %}fa-circle-check text-emerald-400{% elif category == 'warning' %}fa-triangle-exclamation text-amber-400{% else %}fa-circle-info text-blue-400{% endif %} text-base"></i>
+                                <i class="fa-solid {% if category == 'error' or category == 'danger' %}fa-circle-xmark{% elif category == 'success' %}fa-circle-check{% elif category == 'warning' %}fa-triangle-exclamation{% else %}fa-circle-info{% endif %} text-sm"></i>
                             </div>
                             <div class="flex-1 text-xs font-medium leading-relaxed pr-2">
                                 {{ message }}
                             </div>
-                            <button type="button" onclick="dismissToast(this.closest('.toast-item'))" class="shrink-0 text-slate-400 hover:text-white p-0.5 rounded transition">
+                            <button type="button" onclick="dismissToast(this.closest('.toast-item'))" class="shrink-0 opacity-70 hover:opacity-100 p-0.5 rounded transition cursor-pointer" aria-label="Закрыть">
                                 <i class="fa-solid fa-xmark text-xs"></i>
                             </button>
                         </div>
@@ -242,20 +220,46 @@
         </div>
 
         <!-- Dynamic Content -->
-        <main class="flex-grow max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 w-full">
+        <main class="flex-grow min-w-0 max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-5 sm:py-6 w-full">
             {% block content %}{% endblock %}
         </main>
 
         <!-- Clean Footer -->
-        <footer class="bg-slate-900/60 border-t border-slate-800 py-4 mt-8 text-center text-xs text-slate-500">
-            <div class="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row justify-between items-center space-y-1 sm:space-y-0">
-                <div>Ansible Web Control & Zabbix Inventory &copy; 2026</div>
-                <div>Ansible 2.15+</div>
+        <footer class="border-t border-slate-800 py-4 mt-8 text-xs text-slate-500">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row justify-between items-center gap-1">
+                <div>Ansible Web Control &amp; Zabbix Inventory &copy; 2026</div>
+                <div class="font-mono tabular-nums">Ansible 2.15+</div>
             </div>
         </footer>
     </div>
 
-    <!-- Scripts -->
+    <!-- Global Native Confirm Dialog -->
+    <dialog id="app-confirm-dialog" closedby="any" aria-labelledby="confirm-dialog-title" class="app-dialog max-w-md">
+        <div class="p-5 space-y-4">
+            <div class="flex items-start gap-3.5">
+                <div id="confirm-dialog-icon" class="w-9 h-9 rounded-lg flex items-center justify-center shrink-0 status-pill-info">
+                    <i class="fa-solid fa-circle-question text-base"></i>
+                </div>
+                <div class="min-w-0 flex-1">
+                    <h3 id="confirm-dialog-title" class="text-base font-semibold text-white">Подтвердите действие</h3>
+                    <p id="confirm-dialog-message" class="text-xs text-slate-400 mt-1.5 leading-relaxed"></p>
+                </div>
+            </div>
+            <div class="flex justify-end gap-2 pt-3 border-t border-slate-800">
+                <button type="button" id="confirm-dialog-cancel" class="px-4 py-2 rounded-lg text-xs font-semibold app-btn-secondary cursor-pointer">
+                    Отмена
+                </button>
+                <button type="button" id="confirm-dialog-ok" class="px-4 py-2 rounded-lg text-xs font-semibold app-btn-primary cursor-pointer">
+                    Подтвердить
+                </button>
+            </div>
+        </div>
+    </dialog>
+
+    <!-- Core UI Engine -->
+    <script src="{{ url_for('static', filename='js/ui.js') }}"></script>
+
+    <!-- Layout & CSRF Scripts -->
     <script>
         function toggleSidebar() {
             const sidebar = document.getElementById('sidebar');
@@ -286,7 +290,7 @@
             backdrop.classList.add('opacity-0');
             setTimeout(() => {
                 backdrop.classList.add('hidden');
-            }, 300);
+            }, 220);
             document.body.classList.remove('overflow-hidden');
         }
 
@@ -299,7 +303,6 @@
             }
         }
 
-        // Close mobile drawer on navigation link click
         document.querySelectorAll('#sidebar nav a, #sidebar .p-3 a').forEach(link => {
             link.addEventListener('click', () => {
                 if (window.innerWidth < 1024) {
@@ -308,14 +311,12 @@
             });
         });
 
-        // Close on ESC
         document.addEventListener('keydown', (e) => {
             if (e.key === 'Escape' && window.innerWidth < 1024) {
                 closeMobileSidebar();
             }
         });
 
-        // Handle window resize from mobile to desktop
         window.addEventListener('resize', () => {
             if (window.innerWidth >= 1024) {
                 const backdrop = document.getElementById('mobile-backdrop');
@@ -324,19 +325,11 @@
             }
         });
 
-        function dismissToast(el) {
-            if (!el) return;
-            el.style.opacity = '0';
-            el.style.transform = 'translateX(100%)';
-            setTimeout(() => { if (el.parentElement) el.remove(); }, 300);
-        }
-
-        // Auto dismiss toasts after 4 seconds
         document.addEventListener('DOMContentLoaded', () => {
             document.querySelectorAll('.toast-item').forEach((toast, idx) => {
                 setTimeout(() => {
                     dismissToast(toast);
-                }, 4000 + (idx * 600));
+                }, 4200 + (idx * 600));
             });
 
             // Global CSRF Protection: auto-inject token into all POST forms

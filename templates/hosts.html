@@ -3,120 +3,99 @@
 {% block title %}Хосты и серверы{% endblock %}
 
 {% block content %}
-<div class="space-y-6">
-    <!-- Top Action & Search Bar -->
-    <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-slate-900 border border-slate-800 p-4 sm:p-5 rounded-xl">
+<div class="space-y-5">
+    <!-- Top Workspace Header (Single Primary CTA + Calm Secondary Actions) -->
+    <div class="app-card p-5 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div>
-            <h1 class="text-xl font-bold text-white tracking-tight flex items-center gap-2">
-                <i class="fa-solid fa-server text-red-500"></i> <span>Инвентарь серверов</span>
-            </h1>
-            <p class="text-xs text-slate-400 mt-0.5">Отображено: {{ hosts|length }} хостов</p>
+            <h1 class="text-xl sm:text-2xl font-bold text-white tracking-tight">Инвентарь серверов</h1>
+            <p class="text-xs sm:text-[13px] text-slate-400 mt-0.5 tabular-nums">Отображено хостов: {{ hosts|length }}</p>
         </div>
 
-        <div class="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2.5 w-full md:w-auto">
-            <button type="button" onclick="openOnboardModal()" class="justify-center px-3.5 py-2 bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-500 hover:to-rose-500 text-white text-xs font-bold rounded-lg shadow-sm transition flex items-center gap-1.5 cursor-pointer border border-red-500/30">
-                <i class="fa-solid fa-rocket text-amber-300"></i>
+        <div class="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full md:w-auto">
+            {% if not current_user.is_auditor %}
+            <button type="button" onclick="openOnboardModal()" class="col-span-2 sm:col-span-1 app-btn-primary px-4 py-2 text-xs sm:text-[13px] font-semibold rounded-lg inline-flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap">
+                <i class="fa-solid fa-rocket"></i>
                 <span>Онбординг хоста</span>
             </button>
-            <button type="button" onclick="openCreateHostModal()" class="justify-center px-3.5 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold rounded-lg border border-slate-700 transition flex items-center gap-1.5 cursor-pointer">
+            <button type="button" onclick="openCreateHostModal()" class="app-btn-secondary px-3.5 py-2 text-xs sm:text-[13px] font-medium rounded-lg inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap">
                 <i class="fa-solid fa-plus"></i>
                 <span>Вручную</span>
             </button>
-            {% if not current_user.is_auditor %}
-            <form action="{{ url_for('sync_zabbix_now') }}" method="POST" class="col-span-2 sm:col-span-1">
-                <button type="submit" class="w-full justify-center px-3.5 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold rounded-lg border border-slate-700 transition flex items-center gap-1.5 cursor-pointer">
+            <form action="{{ url_for('sync_zabbix_now') }}" method="POST" class="w-full sm:w-auto">
+                <button type="submit" class="w-full app-btn-secondary px-3.5 py-2 text-xs sm:text-[13px] font-medium rounded-lg inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap">
                     <i class="fa-solid fa-arrows-rotate text-blue-400"></i>
                     <span>Zabbix Sync</span>
                 </button>
             </form>
-            <button type="button" onclick="submitBatchAction('ping')" class="justify-center px-3.5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold rounded-lg shadow-sm transition flex items-center gap-1.5 cursor-pointer">
-                <i class="fa-solid fa-bolt"></i>
-                <span>Ping (<span id="selected-count-ping">0</span>)</span>
-            </button>
-            <button type="button" onclick="submitBatchAction('ansible_init')" class="justify-center px-3.5 py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold rounded-lg shadow-sm transition flex items-center gap-1.5 cursor-pointer" title="Развернуть системного пользователя ansible на выбранных серверах">
-                <i class="fa-solid fa-robot text-amber-300"></i>
-                <span>Ansible (<span id="selected-count-ansible">0</span>)</span>
-            </button>
-            <button type="button" onclick="submitBatchAction('user_ops')" class="justify-center px-3.5 py-2 bg-purple-600 hover:bg-purple-500 text-white text-xs font-semibold rounded-lg shadow-sm transition flex items-center gap-1.5 cursor-pointer">
-                <i class="fa-solid fa-user-gear"></i>
-                <span>Учетки (<span id="selected-count-user">0</span>)</span>
-            </button>
-            <button type="button" onclick="openAssignTagModal()" class="col-span-2 sm:col-span-1 justify-center px-3.5 py-2 bg-indigo-950/80 hover:bg-indigo-900 text-indigo-300 text-xs font-semibold rounded-lg border border-indigo-800 transition flex items-center gap-1.5 cursor-pointer" title="Назначить или снять внутреннюю метку/группу">
-                <i class="fa-solid fa-tags text-indigo-400"></i>
-                <span>Метки (<span id="selected-count-tag">0</span>)</span>
-            </button>
-            <button type="button" onclick="openAssignCredModal()" class="col-span-2 sm:col-span-1 justify-center px-3.5 py-2 bg-purple-950/80 hover:bg-purple-900 text-purple-300 text-xs font-semibold rounded-lg border border-purple-800 transition flex items-center gap-1.5 cursor-pointer" title="Массово изменить профиль подключения (SSH/WinRM)">
-                <i class="fa-solid fa-key text-purple-400"></i>
-                <span>Креды (<span id="selected-count-cred">0</span>)</span>
-            </button>
             {% else %}
-            <div class="col-span-2 sm:col-span-4 px-3.5 py-2 bg-slate-950 border border-slate-800 text-slate-500 text-xs rounded-lg flex items-center gap-2">
-                <i class="fa-solid fa-lock text-slate-500"></i>
-                <span>Режим аудитора: пакетные операции и синхронизация отключены.</span>
+            <div class="col-span-2 px-3.5 py-2 app-card-subtle text-slate-400 text-xs inline-flex items-center gap-2">
+                <i class="fa-solid fa-lock"></i>
+                <span>Режим аудитора: изменения и пакетные операции отключены</span>
             </div>
             {% endif %}
         </div>
     </div>
 
-    <!-- Tabs: Zabbix vs Manual vs Equipment vs All -->
-    <div class="flex items-center gap-2 border-b border-slate-800 pb-3 flex-wrap">
-        <a href="{{ url_for('hosts_view', tab='zabbix', sort=sort_by, q=filter_q, group_id=filter_group_id, custom_group_id=filter_custom_group_id, os=filter_os, status=filter_status, per_page=per_page) }}" 
-           class="px-3.5 py-2 rounded-lg text-xs font-semibold transition flex items-center gap-2 {% if tab == 'zabbix' %}bg-red-600 text-white shadow-lg shadow-red-900/30{% else %}bg-slate-900 text-slate-400 hover:text-slate-200 border border-slate-800{% endif %}">
-            <i class="fa-solid fa-cloud-arrow-down text-blue-400"></i>
+    <!-- Connected Segmented Tabs Bar: Zabbix vs Manual vs Equipment vs All -->
+    <div class="inline-flex items-center gap-1 p-1 app-card flex-wrap" role="tablist">
+        <a href="{{ url_for('hosts_view', tab='zabbix', sort=sort_by, q=filter_q, group_id=filter_group_id, custom_group_id=filter_custom_group_id, os=filter_os, status=filter_status, per_page=per_page) }}"
+           role="tab" aria-selected="{{ 'true' if tab == 'zabbix' else 'false' }}"
+           class="px-3 py-1.5 rounded-lg text-xs font-semibold transition inline-flex items-center gap-2 {% if tab == 'zabbix' %}nav-item-active{% else %}app-btn-ghost{% endif %}">
+            <i class="fa-solid fa-cloud-arrow-down text-[11px]"></i>
             <span>Серверы Zabbix</span>
-            <span class="px-1.5 py-0.5 rounded text-[10px] bg-slate-950/60 font-mono">{{ count_zabbix }}</span>
+            <span class="font-mono tabular-nums opacity-75">{{ count_zabbix }}</span>
         </a>
-        <a href="{{ url_for('hosts_view', tab='manual', sort=sort_by, q=filter_q, group_id=filter_group_id, custom_group_id=filter_custom_group_id, os=filter_os, status=filter_status, per_page=per_page) }}" 
-           class="px-3.5 py-2 rounded-lg text-xs font-semibold transition flex items-center gap-2 {% if tab == 'manual' %}bg-red-600 text-white shadow-lg shadow-red-900/30{% else %}bg-slate-900 text-slate-400 hover:text-slate-200 border border-slate-800{% endif %}">
-            <i class="fa-solid fa-pen-to-square text-purple-400"></i>
-            <span>Ручные / Измененные</span>
-            <span class="px-1.5 py-0.5 rounded text-[10px] bg-slate-950/60 font-mono">{{ count_manual }}</span>
+        <a href="{{ url_for('hosts_view', tab='manual', sort=sort_by, q=filter_q, group_id=filter_group_id, custom_group_id=filter_custom_group_id, os=filter_os, status=filter_status, per_page=per_page) }}"
+           role="tab" aria-selected="{{ 'true' if tab == 'manual' else 'false' }}"
+           class="px-3 py-1.5 rounded-lg text-xs font-semibold transition inline-flex items-center gap-2 {% if tab == 'manual' %}nav-item-active{% else %}app-btn-ghost{% endif %}">
+            <i class="fa-solid fa-pen-to-square text-[11px]"></i>
+            <span>Ручные</span>
+            <span class="font-mono tabular-nums opacity-75">{{ count_manual }}</span>
         </a>
-        <a href="{{ url_for('hosts_view', tab='equipment', sort=sort_by, q=filter_q, group_id=filter_group_id, custom_group_id=filter_custom_group_id, os=filter_os, status=filter_status, per_page=per_page) }}" 
-           class="px-3.5 py-2 rounded-lg text-xs font-semibold transition flex items-center gap-2 {% if tab == 'equipment' %}bg-red-600 text-white shadow-lg shadow-red-900/30{% else %}bg-slate-900 text-slate-400 hover:text-slate-200 border border-slate-800{% endif %}">
-            <i class="fa-solid fa-microchip text-rose-400"></i>
-            <span>Оборудование (iDRAC / NAS / ИБП)</span>
-            <span class="px-1.5 py-0.5 rounded text-[10px] bg-slate-950/60 font-mono">{{ count_equipment }}</span>
+        <a href="{{ url_for('hosts_view', tab='equipment', sort=sort_by, q=filter_q, group_id=filter_group_id, custom_group_id=filter_custom_group_id, os=filter_os, status=filter_status, per_page=per_page) }}"
+           role="tab" aria-selected="{{ 'true' if tab == 'equipment' else 'false' }}"
+           class="px-3 py-1.5 rounded-lg text-xs font-semibold transition inline-flex items-center gap-2 {% if tab == 'equipment' %}nav-item-active{% else %}app-btn-ghost{% endif %}">
+            <i class="fa-solid fa-microchip text-[11px]"></i>
+            <span>Оборудование</span>
+            <span class="font-mono tabular-nums opacity-75">{{ count_equipment }}</span>
         </a>
-        <a href="{{ url_for('hosts_view', tab='all', sort=sort_by, q=filter_q, group_id=filter_group_id, custom_group_id=filter_custom_group_id, os=filter_os, status=filter_status, per_page=per_page) }}" 
-           class="px-3.5 py-2 rounded-lg text-xs font-semibold transition flex items-center gap-2 {% if tab == 'all' %}bg-red-600 text-white shadow-lg shadow-red-900/30{% else %}bg-slate-900 text-slate-400 hover:text-slate-200 border border-slate-800{% endif %}">
-            <i class="fa-solid fa-list"></i>
+        <a href="{{ url_for('hosts_view', tab='all', sort=sort_by, q=filter_q, group_id=filter_group_id, custom_group_id=filter_custom_group_id, os=filter_os, status=filter_status, per_page=per_page) }}"
+           role="tab" aria-selected="{{ 'true' if tab == 'all' else 'false' }}"
+           class="px-3 py-1.5 rounded-lg text-xs font-semibold transition inline-flex items-center gap-2 {% if tab == 'all' %}nav-item-active{% else %}app-btn-ghost{% endif %}">
+            <i class="fa-solid fa-list text-[11px]"></i>
             <span>Все хосты</span>
-            <span class="px-1.5 py-0.5 rounded text-[10px] bg-slate-950/60 font-mono">{{ count_total }}</span>
+            <span class="font-mono tabular-nums opacity-75">{{ count_total }}</span>
         </a>
     </div>
 
     <!-- Filters & Sorting Bar -->
-    <div class="bg-slate-900 border border-slate-800 p-4 rounded-xl">
+    <div class="app-card p-4">
         <form method="GET" action="{{ url_for('hosts_view') }}" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-3 text-xs">
             <input type="hidden" name="tab" value="{{ tab }}">
             <input type="hidden" name="per_page" value="{{ per_page }}">
 
-            <!-- Sorting Selector -->
             <div>
-                <label class="block text-slate-400 font-semibold mb-1">Сортировка</label>
-                <select name="sort" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-white focus:outline-none focus:ring-1 focus:ring-red-500 font-medium">
-                    <option value="newest" {% if sort_by == 'newest' %}selected{% endif %}>🕒 Сначала новые (по умолч.)</option>
-                    <option value="name_asc" {% if sort_by == 'name_asc' %}selected{% endif %}>🔤 Имя (А-Я / A-Z)</option>
-                    <option value="name_desc" {% if sort_by == 'name_desc' %}selected{% endif %}>🔤 Имя (Я-А / Z-A)</option>
-                    <option value="ip_asc" {% if sort_by == 'ip_asc' %}selected{% endif %}>🌐 По IP-адресу</option>
-                    <option value="status_online" {% if sort_by == 'status_online' %}selected{% endif %}>🟢 Сначала Online</option>
-                    <option value="status_offline" {% if sort_by == 'status_offline' %}selected{% endif %}>🔴 Сначала Offline</option>
-                    <option value="oldest" {% if sort_by == 'oldest' %}selected{% endif %}>🕒 Сначала старые</option>
+                <label class="block text-slate-400 font-medium mb-1">Сортировка</label>
+                <select name="sort" class="app-input w-full px-3 py-2 text-xs">
+                    <option value="newest" {% if sort_by == 'newest' %}selected{% endif %}>Сначала новые</option>
+                    <option value="name_asc" {% if sort_by == 'name_asc' %}selected{% endif %}>Имя (A–Z)</option>
+                    <option value="name_desc" {% if sort_by == 'name_desc' %}selected{% endif %}>Имя (Z–A)</option>
+                    <option value="ip_asc" {% if sort_by == 'ip_asc' %}selected{% endif %}>По IP-адресу</option>
+                    <option value="status_online" {% if sort_by == 'status_online' %}selected{% endif %}>Сначала Online</option>
+                    <option value="status_offline" {% if sort_by == 'status_offline' %}selected{% endif %}>Сначала Offline</option>
+                    <option value="oldest" {% if sort_by == 'oldest' %}selected{% endif %}>Сначала старые</option>
                 </select>
             </div>
 
-            <!-- Search Query -->
             <div>
-                <label class="block text-slate-400 font-semibold mb-1">Поиск</label>
+                <label class="block text-slate-400 font-medium mb-1">Поиск</label>
                 <input type="text" name="q" value="{{ filter_q }}" placeholder="Имя сервера или IP..."
-                       class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-white placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-red-500">
+                       class="app-input w-full px-3 py-2 text-xs">
             </div>
 
-            <!-- Group / Company Filter -->
             <div>
-                <label class="block text-slate-400 font-semibold mb-1">Группа компании</label>
-                <select name="group_id" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-white focus:outline-none focus:ring-1 focus:ring-red-500">
+                <label class="block text-slate-400 font-medium mb-1">Группа компании</label>
+                <select name="group_id" class="app-input w-full px-3 py-2 text-xs">
                     <option value="">Все группы</option>
                     {% for g in groups %}
                     <option value="{{ g.id }}" {% if filter_group_id|string == g.id|string %}selected{% endif %}>{{ g.name }}</option>
@@ -124,89 +103,131 @@
                 </select>
             </div>
 
-            <!-- Custom Group / Tag Filter -->
             <div>
-                <label class="block text-slate-400 font-semibold mb-1">Внутренняя метка</label>
-                <select name="custom_group_id" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-white focus:outline-none focus:ring-1 focus:ring-red-500">
+                <label class="block text-slate-400 font-medium mb-1">Внутренняя метка</label>
+                <select name="custom_group_id" class="app-input w-full px-3 py-2 text-xs">
                     <option value="">Все метки</option>
                     {% for cg in custom_groups %}
-                    <option value="{{ cg.id }}" {% if filter_custom_group_id|string == cg.id|string %}selected{% endif %}>
-                        {% if cg.color == 'red' %}🔴{% elif cg.color == 'amber' %}🟠{% elif cg.color == 'emerald' %}🟢{% else %}🏷️{% endif %} {{ cg.name }}
-                    </option>
+                    <option value="{{ cg.id }}" {% if filter_custom_group_id|string == cg.id|string %}selected{% endif %}>{{ cg.name }}</option>
                     {% endfor %}
                 </select>
             </div>
 
-            <!-- OS Filter -->
             <div>
-                <label class="block text-slate-400 font-semibold mb-1">Тип ОС</label>
-                <select name="os" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-white focus:outline-none focus:ring-1 focus:ring-red-500">
+                <label class="block text-slate-400 font-medium mb-1">Тип ОС</label>
+                <select name="os" class="app-input w-full px-3 py-2 text-xs">
                     <option value="">Любая ОС</option>
-                    <option value="linux" {% if filter_os == 'linux' %}selected{% endif %}>🐧 Linux</option>
-                    <option value="windows" {% if filter_os == 'windows' %}selected{% endif %}>🪟 Windows</option>
-                    <option value="network" {% if filter_os == 'network' %}selected{% endif %}>🌐 Сеть (Network)</option>
-                    <option value="unknown" {% if filter_os == 'unknown' %}selected{% endif %}>❓ Неизвестно</option>
+                    <option value="linux" {% if filter_os == 'linux' %}selected{% endif %}>Linux</option>
+                    <option value="windows" {% if filter_os == 'windows' %}selected{% endif %}>Windows</option>
+                    <option value="network" {% if filter_os == 'network' %}selected{% endif %}>Сеть (Network)</option>
+                    <option value="unknown" {% if filter_os == 'unknown' %}selected{% endif %}>Неизвестно</option>
                 </select>
             </div>
 
-            <!-- Status Filter -->
             <div>
-                <label class="block text-slate-400 font-semibold mb-1">Статус SSH</label>
-                <select name="status" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-white focus:outline-none focus:ring-1 focus:ring-red-500">
+                <label class="block text-slate-400 font-medium mb-1">Статус SSH</label>
+                <select name="status" class="app-input w-full px-3 py-2 text-xs">
                     <option value="">Любой статус</option>
-                    <option value="online" {% if filter_status == 'online' %}selected{% endif %}>🟢 Доступен (Online)</option>
-                    <option value="offline" {% if filter_status == 'offline' %}selected{% endif %}>🔴 Недоступен (Offline)</option>
-                    <option value="unknown" {% if filter_status == 'unknown' %}selected{% endif %}>⚪ Не проверен</option>
+                    <option value="online" {% if filter_status == 'online' %}selected{% endif %}>Доступен (Online)</option>
+                    <option value="offline" {% if filter_status == 'offline' %}selected{% endif %}>Недоступен (Offline)</option>
+                    <option value="unknown" {% if filter_status == 'unknown' %}selected{% endif %}>Не проверен</option>
                 </select>
             </div>
 
-            <!-- Submit Filter -->
             <div class="flex items-end gap-2">
-                <button type="submit" class="w-full py-2 px-3 bg-red-600 hover:bg-red-500 text-white font-semibold rounded-lg transition">
+                <button type="submit" class="flex-1 py-2 px-3 app-btn-secondary font-semibold rounded-lg cursor-pointer">
                     Применить
                 </button>
-                <a href="{{ url_for('hosts_view', tab=tab) }}" class="py-2 px-3 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg transition" title="Сбросить фильтры">
+                <a href="{{ url_for('hosts_view', tab=tab) }}" class="py-2 px-3 app-btn-ghost rounded-lg border border-slate-700" title="Сбросить фильтры" aria-label="Сбросить фильтры">
                     <i class="fa-solid fa-rotate-left"></i>
                 </a>
             </div>
         </form>
     </div>
 
+    {% if not current_user.is_auditor %}
+    <!-- Contextual Batch Actions Bar (Appears cleanly only when hosts are selected) -->
+    <div id="batch-action-bar" class="batch-action-bar hidden p-3 sm:px-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 sticky top-14 lg:top-3 z-20">
+        <div class="flex items-center gap-2.5 text-xs">
+            <span class="status-pill status-pill-err font-mono tabular-nums">
+                Выбрано: <span id="selected-count-total">0</span>
+            </span>
+            <button type="button" onclick="clearHostSelection()" class="text-slate-400 hover:text-white underline cursor-pointer">
+                Снять выделение
+            </button>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+            <button type="button" onclick="submitBatchAction('ping')" class="app-btn-secondary px-3 py-1.5 text-xs font-semibold rounded-lg inline-flex items-center gap-1.5 cursor-pointer">
+                <i class="fa-solid fa-bolt text-emerald-400"></i>
+                <span>Ping</span>
+            </button>
+            <button type="button" onclick="submitBatchAction('ansible_init')" class="app-btn-secondary px-3 py-1.5 text-xs font-semibold rounded-lg inline-flex items-center gap-1.5 cursor-pointer" title="Развернуть системного пользователя ansible на выбранных серверах">
+                <i class="fa-solid fa-robot text-indigo-400"></i>
+                <span>Ansible Init</span>
+            </button>
+            <button type="button" onclick="submitBatchAction('user_ops')" class="app-btn-secondary px-3 py-1.5 text-xs font-semibold rounded-lg inline-flex items-center gap-1.5 cursor-pointer">
+                <i class="fa-solid fa-user-gear text-purple-400"></i>
+                <span>Учётные записи</span>
+            </button>
+            <button type="button" onclick="openAssignTagModal()" class="app-btn-secondary px-3 py-1.5 text-xs font-semibold rounded-lg inline-flex items-center gap-1.5 cursor-pointer">
+                <i class="fa-solid fa-tags text-blue-400"></i>
+                <span>Метки</span>
+            </button>
+            <button type="button" onclick="openAssignCredModal()" class="app-btn-primary px-3 py-1.5 text-xs font-semibold rounded-lg inline-flex items-center gap-1.5 cursor-pointer">
+                <i class="fa-solid fa-key"></i>
+                <span>Сменить креды</span>
+            </button>
+            {% if tab == 'equipment' %}
+            <button type="button" onclick="submitBatchAction('unignore')" class="app-btn-secondary px-3 py-1.5 text-xs font-semibold rounded-lg inline-flex items-center gap-1.5 cursor-pointer">
+                <i class="fa-solid fa-rotate-left text-emerald-400"></i>
+                <span>В активные</span>
+            </button>
+            {% else %}
+            <button type="button" onclick="submitBatchAction('ignore')" class="app-btn-ghost px-2.5 py-1.5 text-xs font-medium rounded-lg inline-flex items-center gap-1.5 cursor-pointer" title="Переместить в игнорируемое оборудование">
+                <i class="fa-solid fa-ban text-slate-400"></i>
+                <span>В оборудование</span>
+            </button>
+            {% endif %}
+        </div>
+    </div>
+    {% endif %}
+
     <!-- Hosts Table -->
     <form id="batch-form" method="POST" action="">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <input type="hidden" name="action_type" id="form-action-type" value="">
-        <div class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
+        <div class="app-card overflow-hidden">
             <div class="overflow-x-auto">
-                <table class="w-full text-left text-sm text-slate-300">
-                    <thead class="bg-slate-950/80 text-slate-400 uppercase text-[11px] tracking-wider border-b border-slate-800">
+                <table class="w-full text-left text-[13px] text-slate-300">
+                    <thead class="bg-slate-950/80 text-slate-400 text-xs font-semibold border-b border-slate-800">
                         <tr>
                             <th class="py-3 px-4 w-10">
-                                <input type="checkbox" id="select-all" class="rounded bg-slate-800 border-slate-700 text-red-600 focus:ring-red-500">
+                                <input type="checkbox" id="select-all" aria-label="Выбрать все хосты" class="rounded">
                             </th>
                             <th class="py-3 px-4">
-                                <a href="{{ url_for('hosts_view', tab=tab, sort='name_desc' if sort_by == 'name_asc' else 'name_asc', q=filter_q, group_id=filter_group_id, custom_group_id=filter_custom_group_id, os=filter_os, status=filter_status, per_page=per_page) }}" class="inline-flex items-center gap-1.5 hover:text-white transition" title="Сортировать по имени">
+                                <a href="{{ url_for('hosts_view', tab=tab, sort='name_desc' if sort_by == 'name_asc' else 'name_asc', q=filter_q, group_id=filter_group_id, custom_group_id=filter_custom_group_id, os=filter_os, status=filter_status, per_page=per_page) }}" class="inline-flex items-center gap-1.5 hover:text-white transition">
                                     <span>Имя сервера</span>
                                     {% if sort_by == 'name_asc' %}<i class="fa-solid fa-arrow-up-a-z text-red-400"></i>
                                     {% elif sort_by == 'name_desc' %}<i class="fa-solid fa-arrow-down-z-a text-red-400"></i>
-                                    {% else %}<i class="fa-solid fa-sort text-slate-600 text-[10px]"></i>{% endif %}
+                                    {% else %}<i class="fa-solid fa-sort text-slate-500 text-[10px]"></i>{% endif %}
                                 </a>
                             </th>
                             <th class="py-3 px-4">
-                                <a href="{{ url_for('hosts_view', tab=tab, sort='ip_asc', q=filter_q, group_id=filter_group_id, custom_group_id=filter_custom_group_id, os=filter_os, status=filter_status, per_page=per_page) }}" class="inline-flex items-center gap-1.5 hover:text-white transition" title="Сортировать по IP">
-                                    <span>IP адрес</span>
+                                <a href="{{ url_for('hosts_view', tab=tab, sort='ip_asc', q=filter_q, group_id=filter_group_id, custom_group_id=filter_custom_group_id, os=filter_os, status=filter_status, per_page=per_page) }}" class="inline-flex items-center gap-1.5 hover:text-white transition">
+                                    <span>IP-адрес</span>
                                     {% if sort_by == 'ip_asc' %}<i class="fa-solid fa-arrow-up-1-9 text-red-400"></i>
-                                    {% else %}<i class="fa-solid fa-sort text-slate-600 text-[10px]"></i>{% endif %}
+                                    {% else %}<i class="fa-solid fa-sort text-slate-500 text-[10px]"></i>{% endif %}
                                 </a>
                             </th>
                             <th class="py-3 px-4">ОС</th>
-                            <th class="py-3 px-4">Группа компании</th>
+                            <th class="py-3 px-4">Группа</th>
                             <th class="py-3 px-4">
-                                <a href="{{ url_for('hosts_view', tab=tab, sort='status_offline' if sort_by == 'status_online' else 'status_online', q=filter_q, group_id=filter_group_id, custom_group_id=filter_custom_group_id, os=filter_os, status=filter_status, per_page=per_page) }}" class="inline-flex items-center gap-1.5 hover:text-white transition" title="Сортировать по статусу">
+                                <a href="{{ url_for('hosts_view', tab=tab, sort='status_offline' if sort_by == 'status_online' else 'status_online', q=filter_q, group_id=filter_group_id, custom_group_id=filter_custom_group_id, os=filter_os, status=filter_status, per_page=per_page) }}" class="inline-flex items-center gap-1.5 hover:text-white transition">
                                     <span>Статус SSH</span>
                                     {% if sort_by == 'status_online' %}<i class="fa-solid fa-circle-check text-emerald-400"></i>
                                     {% elif sort_by == 'status_offline' %}<i class="fa-solid fa-circle-xmark text-red-400"></i>
-                                    {% else %}<i class="fa-solid fa-sort text-slate-600 text-[10px]"></i>{% endif %}
+                                    {% else %}<i class="fa-solid fa-sort text-slate-500 text-[10px]"></i>{% endif %}
                                 </a>
                             </th>
                             <th class="py-3 px-4">Профиль кредов</th>
@@ -219,165 +240,126 @@
                         <tr class="hover:bg-slate-800/40 transition {% if not is_manageable %}opacity-75{% endif %}">
                             <td class="py-3 px-4">
                                 {% if is_manageable %}
-                                <input type="checkbox" name="host_ids" value="{{ host.id }}" class="host-checkbox rounded bg-slate-800 border-slate-700 text-red-600 focus:ring-red-500">
+                                <input type="checkbox" name="host_ids" value="{{ host.id }}" aria-label="Выбрать {{ host.name }}" class="host-checkbox rounded">
                                 {% else %}
-                                <span class="text-slate-600 cursor-not-allowed" title="Только чтение: управление хостом заблокировано для вашей роли"><i class="fa-solid fa-lock text-xs"></i></span>
+                                <span class="text-slate-500 cursor-not-allowed" title="Только чтение для вашей роли"><i class="fa-solid fa-lock text-xs"></i></span>
                                 {% endif %}
                             </td>
-                            <td class="py-3 px-4 font-semibold text-white">
+                            <td class="py-3 px-4">
                                 <div class="flex items-center gap-2 flex-wrap">
-                                    <a href="{{ url_for('host_detail', host_id=host.id) }}" class="hover:text-red-400 transition">
+                                    <a href="{{ url_for('host_detail', host_id=host.id) }}" class="font-semibold text-white hover:text-red-400 transition">
                                         {{ host.name }}
                                     </a>
                                     {% if host.is_manual_origin %}
-                                    <span class="text-[9px] px-1.5 py-0.5 rounded bg-purple-950/80 text-purple-300 border border-purple-800 font-medium inline-flex items-center gap-1" title="Создан с нуля через форму добавления">
-                                        <i class="fa-solid fa-pen-to-square text-[8px]"></i>Ручной
-                                    </span>
+                                    <span class="text-[11px] text-purple-400 font-medium" title="Создан вручную">· Ручной</span>
                                     {% elif host.is_manual %}
-                                    <span class="text-[9px] px-1.5 py-0.5 rounded bg-amber-950/80 text-amber-300 border border-amber-800 font-medium inline-flex items-center gap-1" title="Хост из Zabbix с ручной настройкой подключения">
-                                        <i class="fa-solid fa-wrench text-[8px]"></i>Настроен вручную
-                                    </span>
+                                    <span class="text-[11px] text-amber-400 font-medium" title="Параметры изменены вручную">· Изменён</span>
                                     {% elif tab == 'all' or tab == 'equipment' %}
-                                    <span class="text-[9px] px-1.5 py-0.5 rounded bg-blue-950/70 text-blue-300 border border-blue-800/80 font-medium inline-flex items-center gap-1" title="Синхронизирован из Zabbix">
-                                        <i class="fa-solid fa-cloud text-[8px]"></i>Zabbix
-                                    </span>
+                                    <span class="text-[11px] text-blue-400 font-medium" title="Синхронизирован из Zabbix">· Zabbix</span>
                                     {% endif %}
                                     {% if host.is_recent %}
-                                    <span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-700 inline-flex items-center gap-1 animate-pulse" title="Добавлен в течение последних 48 часов">
-                                        ✨ NEW
-                                    </span>
+                                    <span class="status-pill status-pill-ok text-[11px]">Новый</span>
                                     {% endif %}
                                 </div>
-                                <div class="flex items-center gap-2 text-[10px] text-slate-500 font-mono mt-0.5">
-                                    <span>ID: {{ host.zabbix_hostid }}</span>
+                                <div class="flex items-center gap-2 text-xs text-slate-500 font-mono tabular-nums mt-0.5">
+                                    <span>ID {{ host.zabbix_hostid }}</span>
                                     {% if host.created_at %}
-                                    <span>• {{ host.created_at.strftime('%d.%m.%Y %H:%M') }}</span>
+                                    <span>· {{ host.created_at.strftime('%d.%m.%Y %H:%M') }}</span>
                                     {% endif %}
                                 </div>
-                                {% if not is_manageable %}
-                                <span class="text-[9px] px-1.5 py-0.2 rounded bg-slate-900 text-slate-500 border border-slate-800 font-mono inline-flex items-center gap-1 mt-1">
-                                    <i class="fa-solid fa-lock text-[8px]"></i>Только чтение
-                                </span>
-                                {% endif %}
                                 {% if host.custom_groups %}
-                                <div class="flex items-center gap-1 mt-1 flex-wrap">
+                                <div class="flex items-center gap-1.5 mt-1.5 flex-wrap">
                                     {% for cg in host.custom_groups %}
-                                    <span class="text-[9px] font-bold px-1.5 py-0.2 rounded {% if cg.color == 'red' %}bg-red-950 text-red-300 border border-red-800{% elif cg.color == 'amber' %}bg-amber-950 text-amber-300 border border-amber-800{% elif cg.color == 'emerald' %}bg-emerald-950 text-emerald-300 border border-emerald-800{% elif cg.color == 'purple' %}bg-purple-950 text-purple-300 border border-purple-800{% else %}bg-blue-950 text-blue-300 border border-blue-800{% endif %}" title="{{ cg.description }}">
+                                    <span class="status-pill text-[11px] {% if cg.color == 'red' %}status-pill-err{% elif cg.color == 'amber' %}status-pill-warn{% elif cg.color == 'emerald' %}status-pill-ok{% else %}status-pill-info{% endif %}" title="{{ cg.description }}">
                                         {{ cg.name }}
                                     </span>
                                     {% endfor %}
                                 </div>
                                 {% elif host.is_domain_controller %}
-                                <div class="flex items-center gap-1 mt-1">
-                                    <span class="text-[9px] font-bold px-1.5 py-0.2 rounded bg-red-950 text-red-300 border border-red-800" title="Автоматически определен как контроллер домена (DC)">
-                                        🔴 DC (Авто)
-                                    </span>
+                                <div class="mt-1">
+                                    <span class="status-pill status-pill-err text-[11px]" title="Определён как контроллер домена (DC)">DC (Авто)</span>
                                 </div>
                                 {% endif %}
                             </td>
-                            <td class="py-3 px-4 font-mono text-xs text-slate-300">
-                                <div class="flex items-center gap-1.5 flex-wrap">
+                            <td class="py-3 px-4 font-mono text-xs text-slate-300 tabular-nums whitespace-nowrap">
+                                <div class="flex items-center gap-1.5">
                                     <span>{{ host.ip_address }}{% if host.ssh_port and host.ssh_port != 22 %}<span class="text-amber-400 font-semibold">:{{ host.ssh_port }}</span>{% endif %}</span>
                                     {% if host.ip_source == 'vpn_comment' %}
-                                        <span class="text-[10px] font-sans font-medium px-1.5 py-0.5 rounded bg-blue-950/80 text-blue-300 border border-blue-800" title="VPN-адрес из описания Zabbix (Agent IP: {{ host.zabbix_agent_ip }})">
-                                            VPN
-                                        </span>
+                                        <span class="status-pill status-pill-info text-[11px]" title="VPN-адрес из комментария Zabbix (Agent IP: {{ host.zabbix_agent_ip }})">VPN</span>
                                     {% elif host.ip_source == 'manual' or host.is_ip_manually_set %}
-                                        <span class="text-[10px] font-sans font-medium px-1.5 py-0.5 rounded bg-amber-950/80 text-amber-300 border border-amber-800" title="Задан вручную, защищен от синхронизации Zabbix">
-                                            Ручной IP
-                                        </span>
+                                        <span class="status-pill status-pill-warn text-[11px]" title="Задан вручную, защищён от Zabbix">Ручной</span>
                                     {% endif %}
                                 </div>
                             </td>
-                            <td class="py-3 px-4">
-                                <div class="flex items-center gap-1.5 flex-wrap">
+                            <td class="py-3 px-4 whitespace-nowrap">
+                                <div class="flex items-center gap-1.5">
                                     {% if host.is_ignored %}
                                         {% if host.device_type == 'idrac_ipmi' %}
-                                            <span class="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded bg-rose-950/80 text-rose-300 border border-rose-800" title="iDRAC / IPMI / iLO (Игнорируется для SSH)">
-                                                <i class="fa-solid fa-microchip"></i> iDRAC/iLO
-                                            </span>
+                                            <span class="status-pill status-pill-err"><i class="fa-solid fa-microchip"></i> iDRAC/iLO</span>
                                         {% elif host.device_type == 'nas' %}
-                                            <span class="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded bg-cyan-950/80 text-cyan-300 border border-cyan-800" title="Synology / NAS Storage (Игнорируется для SSH)">
-                                                <i class="fa-solid fa-hard-drive"></i> NAS
-                                            </span>
+                                            <span class="status-pill status-pill-info"><i class="fa-solid fa-hard-drive"></i> NAS</span>
                                         {% elif host.device_type == 'ups' %}
-                                            <span class="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded bg-yellow-950/80 text-yellow-300 border border-yellow-800" title="ИБП / UPS (Игнорируется для SSH)">
-                                                <i class="fa-solid fa-battery-half"></i> ИБП
-                                            </span>
+                                            <span class="status-pill status-pill-warn"><i class="fa-solid fa-battery-half"></i> ИБП</span>
                                         {% elif host.device_type == 'printer' %}
-                                            <span class="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700" title="Принтер / МФУ (Игнорируется для SSH)">
-                                                <i class="fa-solid fa-print"></i> Принтер
-                                            </span>
+                                            <span class="status-pill status-pill-neutral"><i class="fa-solid fa-print"></i> Принтер</span>
                                         {% elif host.device_type == 'network' or host.os_type == 'network' %}
-                                            <span class="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded bg-purple-950/80 text-purple-300 border border-purple-800" title="Сетевое оборудование (Switch / Router)">
-                                                <i class="fa-solid fa-network-wired"></i> Сеть
-                                            </span>
+                                            <span class="status-pill status-pill-neutral"><i class="fa-solid fa-network-wired"></i> Сеть</span>
                                         {% else %}
-                                            <span class="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700" title="Спецоборудование (Игнорируется для SSH)">
-                                                <i class="fa-solid fa-ban"></i> Спец-устройство
-                                            </span>
+                                            <span class="status-pill status-pill-neutral"><i class="fa-solid fa-ban"></i> Спец</span>
                                         {% endif %}
                                     {% else %}
                                         {% if host.os_type == 'linux' %}
-                                            <span class="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded bg-amber-950/80 text-amber-300 border border-amber-800">
-                                                <i class="fa-brands fa-linux"></i> Linux
-                                            </span>
+                                            <span class="status-pill status-pill-warn"><i class="fa-brands fa-linux"></i> Linux</span>
                                         {% elif host.os_type == 'windows' %}
-                                            <span class="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded bg-sky-950/80 text-sky-300 border border-sky-800">
-                                                <i class="fa-brands fa-windows"></i> Windows
-                                            </span>
+                                            <span class="status-pill status-pill-info"><i class="fa-brands fa-windows"></i> Windows</span>
                                         {% elif host.os_type == 'network' %}
-                                            <span class="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded bg-purple-950/80 text-purple-300 border border-purple-800" title="Сетевое оборудование (Switch / Router / TP-Link)">
-                                                <i class="fa-solid fa-network-wired"></i> Сеть
-                                            </span>
+                                            <span class="status-pill status-pill-neutral"><i class="fa-solid fa-network-wired"></i> Сеть</span>
                                         {% else %}
-                                            <span class="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded bg-slate-800 text-slate-400">
-                                                <i class="fa-solid fa-question"></i> Неизвестно
-                                            </span>
+                                            <span class="status-pill status-pill-neutral">Неизвестно</span>
                                         {% endif %}
                                     {% endif %}
                                     {% if host.is_os_manually_set %}
-                                        <span class="text-[10px] text-amber-400" title="ОС закреплена вручную, защищена от Zabbix"><i class="fa-solid fa-lock text-[9px]"></i></span>
+                                        <span class="text-xs text-amber-400" title="ОС закреплена вручную"><i class="fa-solid fa-lock text-[10px]"></i></span>
                                     {% endif %}
                                 </div>
                             </td>
                             <td class="py-3 px-4 text-xs text-slate-300">
-                                {{ host.group.name if host.group else '-' }}
+                                {{ host.group.name if host.group else '—' }}
                             </td>
-                            <td class="py-3 px-4 text-xs">
+                            <td class="py-3 px-4 text-xs whitespace-nowrap">
                                 {% if host.last_status == 'online' %}
-                                    <span class="inline-flex items-center gap-1 text-emerald-400 font-semibold" title="Проверено: {{ host.last_checked_at.strftime('%d.%m %H:%M') if host.last_checked_at else '' }}">
+                                    <span class="inline-flex items-center gap-1.5 text-emerald-400 font-semibold" title="Проверено: {{ host.last_checked_at.strftime('%d.%m %H:%M') if host.last_checked_at else '' }}">
                                         <span class="w-2 h-2 rounded-full bg-emerald-500"></span> Online
                                     </span>
                                 {% elif host.last_status == 'offline' %}
-                                    <span class="inline-flex items-center gap-1 text-red-400 font-semibold" title="{{ host.last_error or 'SSH unreachable' }}">
+                                    <span class="inline-flex items-center gap-1.5 text-red-400 font-semibold" title="{{ host.last_error or 'SSH unreachable' }}">
                                         <span class="w-2 h-2 rounded-full bg-red-500"></span> Offline
                                     </span>
                                 {% else %}
-                                    <span class="inline-flex items-center gap-1 text-slate-500 font-medium">
-                                        <span class="w-2 h-2 rounded-full bg-slate-600"></span> Unknown
+                                    <span class="inline-flex items-center gap-1.5 text-slate-500 font-medium">
+                                        <span class="w-2 h-2 rounded-full bg-slate-500"></span> Unknown
                                     </span>
                                 {% endif %}
                                 {% if host.last_checked_at %}
-                                    <span class="text-[10px] text-slate-500 block">{{ host.last_checked_at.strftime('%d.%m %H:%M') }}</span>
+                                    <span class="text-xs text-slate-500 block tabular-nums mt-0.5">{{ host.last_checked_at.strftime('%d.%m %H:%M') }}</span>
                                 {% endif %}
                             </td>
-                            <td class="py-3 px-4 text-xs">
+                            <td class="py-3 px-4 text-xs whitespace-nowrap">
                                 {% if host.override_credential %}
-                                    <span class="px-2 py-0.5 rounded bg-purple-950 text-purple-300 border border-purple-800 font-mono text-[10px]">
+                                    <span class="px-2 py-0.5 rounded bg-purple-950 text-purple-300 border border-purple-800 font-mono text-xs">
                                         {{ host.override_credential.name }}
                                     </span>
                                 {% elif host.group and host.group.credential %}
-                                    <span class="px-2 py-0.5 rounded bg-blue-950 text-blue-300 border border-blue-800 font-mono text-[10px]">
+                                    <span class="px-2 py-0.5 rounded bg-blue-950 text-blue-300 border border-blue-800 font-mono text-xs">
                                         Группа: {{ host.group.credential.name }}
                                     </span>
                                 {% else %}
-                                    <span class="text-slate-500 text-[11px]">По умолчанию ({{ host.os_type }})</span>
+                                    <span class="text-slate-500 text-xs">По умолчанию ({{ host.os_type }})</span>
                                 {% endif %}
                             </td>
                             <td class="py-3 px-4 text-right">
-                                <a href="{{ url_for('host_detail', host_id=host.id) }}" class="p-1.5 rounded hover:bg-slate-800 text-slate-400 hover:text-white transition" title="Настройки подключения">
-                                    <i class="fa-solid fa-sliders"></i>
+                                <a href="{{ url_for('host_detail', host_id=host.id) }}" class="app-btn-ghost p-2 rounded-lg inline-flex items-center justify-center" title="Настройки подключения" aria-label="Настройки {{ host.name }}">
+                                    <i class="fa-solid fa-sliders text-xs"></i>
                                 </a>
                             </td>
                         </tr>
@@ -386,13 +368,10 @@
                             <td colspan="8" class="text-center py-12 px-4 text-slate-400">
                                 {% if tab == 'manual' %}
                                 <div class="max-w-md mx-auto space-y-3">
-                                    <div class="w-12 h-12 rounded-xl bg-purple-950/60 border border-purple-800 text-purple-400 flex items-center justify-center mx-auto text-xl">
-                                        <i class="fa-solid fa-pen-to-square"></i>
-                                    </div>
-                                    <h4 class="text-base font-semibold text-white">Вручную добавленных хостов пока нет</h4>
-                                    <p class="text-xs text-slate-400">Вы можете добавить сервер вручную (например, если его нет в Zabbix или это изолированный хост), указав IP, порт и профиль авторизации.</p>
+                                    <h4 class="text-base font-semibold text-white">Ручных хостов пока нет</h4>
+                                    <p class="text-xs text-slate-400">Добавьте сервер вручную или через мастер онбординга, указав IP, порт и профиль авторизации.</p>
                                     {% if not current_user.is_auditor %}
-                                    <button type="button" onclick="openCreateHostModal()" class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-gradient-to-r from-red-600 to-red-700 hover:from-red-500 hover:to-red-600 text-white text-xs font-semibold shadow-lg shadow-red-900/30 transition">
+                                    <button type="button" onclick="openCreateHostModal()" class="app-btn-primary inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold cursor-pointer">
                                         <i class="fa-solid fa-plus"></i>
                                         <span>Добавить сервер вручную</span>
                                     </button>
@@ -401,7 +380,7 @@
                                 {% else %}
                                 <div class="space-y-1">
                                     <p class="text-sm font-medium text-slate-300">Хосты не найдены</p>
-                                    <p class="text-xs text-slate-500">Попробуйте изменить поисковый запрос или сбросить фильтры.</p>
+                                    <p class="text-xs text-slate-500">Измените параметры поиска или сбросьте фильтры.</p>
                                 </div>
                                 {% endif %}
                             </td>
@@ -412,8 +391,7 @@
             </div>
 
             {% if (pagination and pagination.pages > 1) or per_page == 'all' or (pagination and pagination.total > 25) %}
-            <div class="px-4 py-3 bg-slate-950/60 border-t border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-400">
-                <!-- Info & Per-Page selector -->
+            <div class="px-4 py-3 bg-slate-950/60 border-t border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-400 tabular-nums">
                 <div class="flex items-center gap-3 flex-wrap">
                     {% if pagination %}
                     <span>
@@ -424,34 +402,33 @@
                         Всего серверов: <strong class="text-white">{{ hosts|length }}</strong>
                     </span>
                     {% endif %}
-                    
+
                     <span class="text-slate-600">|</span>
-                    
-                    <div class="flex items-center gap-1.5">
+
+                    <div class="flex items-center gap-1">
                         <span>На странице:</span>
                         {% for n in [25, 50, 100, 200] %}
                         <a href="{{ url_for('hosts_view', tab=tab, sort=sort_by, q=filter_q, group_id=filter_group_id, custom_group_id=filter_custom_group_id, os=filter_os, status=filter_status, per_page=n, page=1) }}"
-                           class="px-2 py-0.5 rounded {% if per_page|string == n|string or ((not per_page or per_page is not defined) and n == 50) %}bg-red-600 text-white font-semibold{% else %}bg-slate-800 hover:bg-slate-700 text-slate-300{% endif %} transition">
+                           class="px-2 py-0.5 rounded {% if per_page|string == n|string or ((not per_page or per_page is not defined) and n == 50) %}app-btn-primary font-semibold{% else %}app-btn-secondary{% endif %}">
                             {{ n }}
                         </a>
                         {% endfor %}
                         <a href="{{ url_for('hosts_view', tab=tab, sort=sort_by, q=filter_q, group_id=filter_group_id, custom_group_id=filter_custom_group_id, os=filter_os, status=filter_status, per_page='all') }}"
-                           class="px-2 py-0.5 rounded {% if per_page == 'all' %}bg-red-600 text-white font-semibold{% else %}bg-slate-800 hover:bg-slate-700 text-slate-300{% endif %} transition">
+                           class="px-2 py-0.5 rounded {% if per_page == 'all' %}app-btn-primary font-semibold{% else %}app-btn-secondary{% endif %}">
                             Все
                         </a>
                     </div>
                 </div>
 
-                <!-- Page navigation buttons -->
                 {% if pagination and pagination.pages > 1 %}
                 <div class="flex items-center gap-1">
                     {% if pagination.has_prev %}
                     <a href="{{ url_for('hosts_view', tab=tab, sort=sort_by, q=filter_q, group_id=filter_group_id, custom_group_id=filter_custom_group_id, os=filter_os, status=filter_status, per_page=per_page, page=pagination.prev_num) }}"
-                       class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 transition" title="Предыдущая">
+                       class="px-2.5 py-1 rounded app-btn-secondary" title="Предыдущая">
                         <i class="fa-solid fa-chevron-left text-[10px]"></i>
                     </a>
                     {% else %}
-                    <span class="px-2.5 py-1 rounded bg-slate-900/50 text-slate-600 cursor-not-allowed">
+                    <span class="px-2.5 py-1 rounded opacity-40 cursor-not-allowed">
                         <i class="fa-solid fa-chevron-left text-[10px]"></i>
                     </span>
                     {% endif %}
@@ -459,27 +436,23 @@
                     {% for p in pagination.iter_pages(left_edge=1, left_current=2, right_current=2, right_edge=1) %}
                         {% if p %}
                             {% if p == pagination.page %}
-                            <span class="px-2.5 py-1 rounded bg-red-600 text-white font-semibold shadow-sm">
-                                {{ p }}
-                            </span>
+                            <span class="px-2.5 py-1 rounded app-btn-primary font-semibold">{{ p }}</span>
                             {% else %}
                             <a href="{{ url_for('hosts_view', tab=tab, sort=sort_by, q=filter_q, group_id=filter_group_id, custom_group_id=filter_custom_group_id, os=filter_os, status=filter_status, per_page=per_page, page=p) }}"
-                               class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 transition">
-                                {{ p }}
-                            </a>
+                               class="px-2.5 py-1 rounded app-btn-secondary">{{ p }}</a>
                             {% endif %}
                         {% else %}
-                        <span class="px-1.5 text-slate-600">...</span>
+                        <span class="px-1.5 text-slate-500">…</span>
                         {% endif %}
                     {% endfor %}
 
                     {% if pagination.has_next %}
                     <a href="{{ url_for('hosts_view', tab=tab, sort=sort_by, q=filter_q, group_id=filter_group_id, custom_group_id=filter_custom_group_id, os=filter_os, status=filter_status, per_page=per_page, page=pagination.next_num) }}"
-                       class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 transition" title="Следующая">
+                       class="px-2.5 py-1 rounded app-btn-secondary" title="Следующая">
                         <i class="fa-solid fa-chevron-right text-[10px]"></i>
                     </a>
                     {% else %}
-                    <span class="px-2.5 py-1 rounded bg-slate-900/50 text-slate-600 cursor-not-allowed">
+                    <span class="px-2.5 py-1 rounded opacity-40 cursor-not-allowed">
                         <i class="fa-solid fa-chevron-right text-[10px]"></i>
                     </span>
                     {% endif %}
@@ -491,195 +464,199 @@
     </form>
 </div>
 
-<!-- Modal for Manual Host Creation -->
-<div id="create-host-modal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm hidden z-50 flex items-center justify-center p-3 sm:p-4">
-    <div class="bg-slate-900 border border-slate-800 rounded-xl max-w-lg w-full p-5 sm:p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
-        <div class="flex justify-between items-center pb-3 border-b border-slate-800">
-            <h3 class="text-base sm:text-lg font-bold text-white flex items-center gap-2">
+<!-- Native Dialog: Manual Host Creation -->
+<dialog id="create-host-modal" closedby="any" aria-labelledby="create-host-title" class="app-dialog max-w-lg">
+    <div class="flex flex-col max-h-[calc(100dvh-2rem)]">
+        <div class="flex justify-between items-center p-5 pb-4 border-b border-slate-800 shrink-0">
+            <h3 id="create-host-title" class="text-base font-bold text-white flex items-center gap-2">
                 <i class="fa-solid fa-server text-red-500"></i>
                 <span>Добавление нового сервера</span>
             </h3>
-            <button type="button" onclick="closeCreateHostModal()" class="text-slate-400 hover:text-white cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
+            <button type="button" onclick="closeCreateHostModal()" class="app-btn-ghost p-1.5 rounded-lg cursor-pointer" aria-label="Закрыть">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
         </div>
 
-        <form method="POST" action="{{ url_for('create_host_manual') }}" class="space-y-4 text-xs">
+        <form method="POST" action="{{ url_for('create_host_manual') }}" class="flex flex-col min-h-0 flex-1">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div class="sm:col-span-2">
-                    <label class="block text-slate-300 font-semibold mb-1">Имя сервера (Hostname) <span class="text-red-500">*</span></label>
-                    <input type="text" name="name" required placeholder="например: srv-db-01 или app.company.local"
-                           class="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-lg text-white font-mono focus:ring-1 focus:ring-red-500">
-                </div>
-
-                <div>
-                    <label class="block text-slate-300 font-semibold mb-1">IP-адрес / VPN IP <span class="text-red-500">*</span></label>
-                    <input type="text" name="ip_address" required placeholder="например: 10.127.8.50"
-                           class="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-lg text-white font-mono focus:ring-1 focus:ring-red-500">
-                </div>
-
-                <div>
-                    <label class="block text-slate-300 font-semibold mb-1">SSH Порт</label>
-                    <input type="number" name="ssh_port" value="22" min="1" max="65535"
-                           class="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-lg text-white font-mono focus:ring-1 focus:ring-red-500">
-                </div>
-
-                <div>
-                    <label class="block text-slate-300 font-semibold mb-1">Операционная система</label>
-                    <select name="os_type" class="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-lg text-white focus:ring-1 focus:ring-red-500">
-                        <option value="linux">🐧 Linux (Ubuntu, Debian, CentOS, Rocky)</option>
-                        <option value="windows">🪟 Windows Server</option>
-                    </select>
-                </div>
-
-                <div>
-                    <label class="block text-slate-300 font-semibold mb-1">Группа / Компания</label>
-                    <select name="group_id" class="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-lg text-white focus:ring-1 focus:ring-red-500">
-                        <option value="">Без группы</option>
-                        {% for g in groups %}
-                        <option value="{{ g.id }}">{{ g.name }}</option>
-                        {% endfor %}
-                    </select>
-                </div>
-
-                <div class="sm:col-span-2">
-                    <label class="block text-slate-300 font-semibold mb-1">Профиль SSH подключения (для первого доступа)</label>
-                    <select name="credential_id" class="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-lg text-white focus:ring-1 focus:ring-red-500">
-                        <option value="">-- По умолчанию для ОС --</option>
-                        {% for cp in credential_profiles %}
-                        <option value="{{ cp.id }}">{{ cp.name }} [{{ cp.os_type }} | {{ cp.ssh_user }}]</option>
-                        {% endfor %}
-                    </select>
-                </div>
-
-                <div class="sm:col-span-2">
-                    <label class="block text-slate-300 font-semibold mb-1">Примечание / Описание</label>
-                    <input type="text" name="description" placeholder="Назначение сервера, локация или комментарий"
-                           class="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-lg text-white focus:ring-1 focus:ring-red-500">
-                </div>
-            </div>
-
-            <div class="p-3 bg-slate-950/80 border border-slate-800 rounded-lg">
-                <label class="flex items-start gap-2.5 cursor-pointer">
-                    <input type="checkbox" name="register_in_zabbix" value="1" checked class="mt-0.5 text-red-600 focus:ring-red-500 bg-slate-900 border-slate-700 rounded">
-                    <div>
-                        <span class="font-semibold text-white">Автоматически зарегистрировать хост в Zabbix</span>
-                        <p class="text-[11px] text-slate-400 mt-0.5">Создаст хост в Zabbix API с привязкой шаблона агента и указанной группы.</p>
+            <div class="overflow-y-auto p-5 space-y-4 text-xs flex-1">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div class="sm:col-span-2">
+                        <label class="block text-slate-300 font-semibold mb-1">Имя сервера (Hostname) <span class="text-red-500">*</span></label>
+                        <input type="text" name="name" required placeholder="например: srv-db-01"
+                               class="app-input w-full px-3 py-2 font-mono">
                     </div>
-                </label>
+
+                    <div>
+                        <label class="block text-slate-300 font-semibold mb-1">IP-адрес / VPN IP <span class="text-red-500">*</span></label>
+                        <input type="text" name="ip_address" required placeholder="например: 10.127.8.50"
+                               class="app-input w-full px-3 py-2 font-mono tabular-nums">
+                    </div>
+
+                    <div>
+                        <label class="block text-slate-300 font-semibold mb-1">SSH порт</label>
+                        <input type="number" name="ssh_port" value="22" min="1" max="65535"
+                               class="app-input w-full px-3 py-2 font-mono tabular-nums">
+                    </div>
+
+                    <div>
+                        <label class="block text-slate-300 font-semibold mb-1">Операционная система</label>
+                        <select name="os_type" class="app-input w-full px-3 py-2">
+                            <option value="linux">Linux (Ubuntu, Debian, CentOS, Rocky)</option>
+                            <option value="windows">Windows Server</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-slate-300 font-semibold mb-1">Группа / Компания</label>
+                        <select name="group_id" class="app-input w-full px-3 py-2">
+                            <option value="">Без группы</option>
+                            {% for g in groups %}
+                            <option value="{{ g.id }}">{{ g.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="sm:col-span-2">
+                        <label class="block text-slate-300 font-semibold mb-1">Профиль SSH-подключения</label>
+                        <select name="credential_id" class="app-input w-full px-3 py-2">
+                            <option value="">По умолчанию для ОС</option>
+                            {% for cp in credential_profiles %}
+                            <option value="{{ cp.id }}">{{ cp.name }} [{{ cp.os_type }} | {{ cp.ssh_user }}]</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="sm:col-span-2">
+                        <label class="block text-slate-300 font-semibold mb-1">Примечание / Описание</label>
+                        <input type="text" name="description" placeholder="Назначение сервера, локация или комментарий"
+                               class="app-input w-full px-3 py-2">
+                    </div>
+                </div>
+
+                <div class="p-3 app-card-subtle">
+                    <label class="flex items-start gap-2.5 cursor-pointer">
+                        <input type="checkbox" name="register_in_zabbix" value="1" checked class="mt-0.5 rounded">
+                        <div>
+                            <span class="font-semibold text-white">Зарегистрировать хост в Zabbix</span>
+                            <p class="text-xs text-slate-400 mt-0.5">Создаст хост в Zabbix API с привязкой шаблона агента и выбранной группы.</p>
+                        </div>
+                    </label>
+                </div>
             </div>
 
-            <div class="flex justify-end gap-2 pt-3 border-t border-slate-800">
-                <button type="button" onclick="closeCreateHostModal()" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg transition cursor-pointer">
+            <div class="flex justify-end gap-2 p-4 border-t border-slate-800 shrink-0">
+                <button type="button" onclick="closeCreateHostModal()" class="app-btn-secondary px-4 py-2 rounded-lg text-xs font-semibold cursor-pointer">
                     Отмена
                 </button>
-                <button type="submit" class="px-4 py-2 bg-red-600 hover:bg-red-500 text-white font-semibold rounded-lg shadow-lg shadow-red-900/30 transition cursor-pointer flex items-center gap-1.5">
+                <button type="submit" class="app-btn-primary px-4 py-2 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer">
                     <i class="fa-solid fa-plus"></i>
                     <span>Создать сервер</span>
                 </button>
             </div>
         </form>
     </div>
-</div>
+</dialog>
 
-<!-- Modal: Assign Custom Group/Tag -->
-<div id="assign-tag-modal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
-    <div class="bg-slate-900 border border-slate-800 rounded-xl max-w-md w-full p-6 shadow-2xl">
-        <div class="flex justify-between items-center mb-4">
-            <h3 class="text-base font-bold text-white flex items-center gap-2">
-                <i class="fa-solid fa-tags text-indigo-400"></i> Назначить / снять метку
+<!-- Native Dialog: Assign Custom Group/Tag -->
+<dialog id="assign-tag-modal" closedby="any" aria-labelledby="assign-tag-title" class="app-dialog max-w-md">
+    <div class="p-5 space-y-4">
+        <div class="flex justify-between items-center pb-3 border-b border-slate-800">
+            <h3 id="assign-tag-title" class="text-base font-bold text-white flex items-center gap-2">
+                <i class="fa-solid fa-tags text-indigo-400"></i> Назначить или снять метку
             </h3>
-            <button type="button" onclick="closeAssignTagModal()" class="text-slate-400 hover:text-white">
-                <i class="fa-solid fa-xmark text-lg"></i>
+            <button type="button" onclick="closeAssignTagModal()" class="app-btn-ghost p-1.5 rounded-lg cursor-pointer" aria-label="Закрыть">
+                <i class="fa-solid fa-xmark"></i>
             </button>
         </div>
 
-        <form id="tag-batch-form" method="POST" action="{{ url_for('batch_assign_custom_group') }}" class="space-y-4">
+        <form id="tag-batch-form" method="POST" action="{{ url_for('batch_assign_custom_group') }}" class="space-y-4 text-xs">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <div id="tag-batch-hidden-hosts"></div>
 
             <div>
-                <label class="block text-xs font-semibold text-slate-300 mb-1">Выберите внутреннюю группу (метку)</label>
-                <select name="custom_group_id" required class="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-lg text-white text-xs focus:ring-1 focus:ring-indigo-500">
+                <label class="block font-semibold text-slate-300 mb-1.5">Внутренняя группа (метка)</label>
+                <select name="custom_group_id" required class="app-input w-full px-3 py-2 text-xs">
                     {% for cg in custom_groups %}
-                    <option value="{{ cg.id }}">{{ '🔴 ' if cg.color == 'red' else '🏷️ ' }}{{ cg.name }} ({{ cg.hosts.count() }} серверов)</option>
+                    <option value="{{ cg.id }}">{{ cg.name }} ({{ cg.hosts.count() }} серверов)</option>
                     {% endfor %}
                 </select>
             </div>
 
             <div>
-                <label class="block text-xs font-semibold text-slate-300 mb-1">Действие</label>
+                <label class="block font-semibold text-slate-300 mb-1.5">Действие</label>
                 <div class="grid grid-cols-2 gap-2">
-                    <label class="flex items-center gap-2 p-2.5 rounded-lg border border-slate-700 bg-slate-950 text-xs text-white cursor-pointer hover:border-indigo-500">
-                        <input type="radio" name="tag_action" value="add" checked class="text-indigo-600 focus:ring-indigo-500">
+                    <label class="flex items-center gap-2 p-2.5 rounded-lg app-card-subtle text-xs text-white cursor-pointer hover:border-slate-700">
+                        <input type="radio" name="tag_action" value="add" checked>
                         <span>Присвоить метку</span>
                     </label>
-                    <label class="flex items-center gap-2 p-2.5 rounded-lg border border-slate-700 bg-slate-950 text-xs text-white cursor-pointer hover:border-red-500">
-                        <input type="radio" name="tag_action" value="remove" class="text-red-600 focus:ring-red-500">
+                    <label class="flex items-center gap-2 p-2.5 rounded-lg app-card-subtle text-xs text-white cursor-pointer hover:border-slate-700">
+                        <input type="radio" name="tag_action" value="remove">
                         <span>Снять метку</span>
                     </label>
                 </div>
             </div>
 
             <div class="flex justify-end gap-2 pt-3 border-t border-slate-800">
-                <button type="button" onclick="closeAssignTagModal()" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold rounded-lg transition">
+                <button type="button" onclick="closeAssignTagModal()" class="app-btn-secondary px-4 py-2 text-xs font-semibold rounded-lg cursor-pointer">
                     Отмена
                 </button>
-                <button type="submit" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold rounded-lg shadow-sm transition">
+                <button type="submit" class="app-btn-primary px-4 py-2 text-xs font-semibold rounded-lg cursor-pointer">
                     Применить
                 </button>
             </div>
         </form>
     </div>
-</div>
+</dialog>
 
-<!-- Modal: Assign Credential Profile -->
-<div id="assign-cred-modal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
-    <div class="bg-slate-900 border border-slate-800 rounded-xl max-w-md w-full p-6 shadow-2xl space-y-4">
+<!-- Native Dialog: Assign Credential Profile -->
+<dialog id="assign-cred-modal" closedby="any" aria-labelledby="assign-cred-title" class="app-dialog max-w-md">
+    <div class="p-5 space-y-4">
         <div class="flex justify-between items-center pb-3 border-b border-slate-800">
-            <h3 class="text-base font-bold text-white flex items-center gap-2">
-                <i class="fa-solid fa-key text-purple-400"></i> Массовое изменение профиля кредов
+            <h3 id="assign-cred-title" class="text-base font-bold text-white flex items-center gap-2">
+                <i class="fa-solid fa-key text-red-500"></i> Изменить профиль кредов
             </h3>
-            <button type="button" onclick="closeAssignCredModal()" class="text-slate-400 hover:text-white">
-                <i class="fa-solid fa-xmark text-lg"></i>
+            <button type="button" onclick="closeAssignCredModal()" class="app-btn-ghost p-1.5 rounded-lg cursor-pointer" aria-label="Закрыть">
+                <i class="fa-solid fa-xmark"></i>
             </button>
         </div>
 
-        <form id="cred-batch-form" method="POST" action="{{ url_for('batch_assign_credential') }}" class="space-y-4">
+        <form id="cred-batch-form" method="POST" action="{{ url_for('batch_assign_credential') }}" class="space-y-4 text-xs">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <div id="cred-batch-hidden-hosts"></div>
 
-            <div class="p-3 bg-slate-950 border border-slate-800 rounded-lg flex items-center justify-between text-xs">
+            <div class="p-3 app-card-subtle flex items-center justify-between">
                 <span class="text-slate-400">Выбрано серверов:</span>
-                <span id="cred-batch-count-display" class="font-bold text-purple-400 font-mono text-sm">0</span>
+                <span id="cred-batch-count-display" class="font-bold text-white font-mono tabular-nums text-sm">0</span>
             </div>
 
             <div>
-                <label class="block text-xs font-semibold text-slate-300 mb-1.5">Профиль подключения для выбранных хостов</label>
-                <select name="credential_id" class="w-full px-3 py-2.5 bg-slate-950 border border-slate-700 rounded-lg text-white text-xs focus:ring-1 focus:ring-purple-500">
-                    <option value="">-- По умолчанию (сбросить привязку, наследовать из группы) --</option>
+                <label class="block font-semibold text-slate-300 mb-1.5">Профиль подключения для выбранных хостов</label>
+                <select name="credential_id" class="app-input w-full px-3 py-2.5 text-xs">
+                    <option value="">По умолчанию (сбросить привязку, наследовать из группы)</option>
                     {% for cp in credential_profiles %}
                     <option value="{{ cp.id }}">
-                        {{ cp.name }} [{{ cp.os_type|upper }}] — {{ cp.ssh_user }} ({{ 'SSH-ключ' if cp.auth_type == 'key' else 'Пароль' }})
+                        {{ cp.name }} [{{ cp.os_type|upper }}] · {{ cp.ssh_user }} ({{ 'SSH-ключ' if cp.auth_type == 'key' else 'Пароль' }})
                     </option>
                     {% endfor %}
                 </select>
-                <p class="text-[11px] text-slate-400 mt-1.5 leading-relaxed">
-                    Выберите профиль (например, <strong class="text-purple-300">ansible</strong>), чтобы привязать его ко всем выбранным хостам, либо выберите первый пункт, чтобы очистить ручную привязку и вернуть наследование по умолчанию.
+                <p class="text-xs text-slate-400 mt-1.5 leading-relaxed">
+                    Выберите профиль (например, <b>ansible</b>), чтобы привязать его ко всем выбранным хостам, либо первый пункт, чтобы вернуть наследование по умолчанию.
                 </p>
             </div>
 
             <div class="flex justify-end gap-2 pt-3 border-t border-slate-800">
-                <button type="button" onclick="closeAssignCredModal()" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold rounded-lg transition">
+                <button type="button" onclick="closeAssignCredModal()" class="app-btn-secondary px-4 py-2 text-xs font-semibold rounded-lg cursor-pointer">
                     Отмена
                 </button>
-                <button type="submit" class="px-4 py-2 bg-purple-600 hover:bg-purple-500 text-white text-xs font-semibold rounded-lg shadow-sm transition flex items-center gap-1.5">
+                <button type="submit" class="app-btn-primary px-4 py-2 text-xs font-semibold rounded-lg inline-flex items-center gap-1.5 cursor-pointer">
                     <i class="fa-solid fa-check"></i>
                     <span>Применить</span>
                 </button>
             </div>
         </form>
     </div>
-</div>
+</dialog>
 
 {% include "onboard_modal.html" %}
 {% endblock %}
@@ -688,20 +665,33 @@
 <script>
     const selectAll = document.getElementById('select-all');
     const checkboxes = document.querySelectorAll('.host-checkbox');
-    const countPing = document.getElementById('selected-count-ping');
-    const countUser = document.getElementById('selected-count-user');
-    const countAnsible = document.getElementById('selected-count-ansible');
-    const countTag = document.getElementById('selected-count-tag');
-    const countCred = document.getElementById('selected-count-cred');
+    const batchBar = document.getElementById('batch-action-bar');
+    const countTotal = document.getElementById('selected-count-total');
+
+    function getCheckedIds() {
+        return Array.from(checkboxes).filter(cb => cb.checked).map(cb => cb.value);
+    }
 
     function updateCount() {
-        let count = 0;
-        checkboxes.forEach(cb => { if (cb.checked) count++; });
-        if (countPing) countPing.innerText = count;
-        if (countUser) countUser.innerText = count;
-        if (countAnsible) countAnsible.innerText = count;
-        if (countTag) countTag.innerText = count;
-        if (countCred) countCred.innerText = count;
+        const count = getCheckedIds().length;
+        if (countTotal) countTotal.textContent = count;
+        if (batchBar) {
+            batchBar.classList.toggle('hidden', count === 0);
+        }
+        if (selectAll) {
+            const manageable = Array.from(checkboxes).filter(cb => !cb.disabled);
+            selectAll.checked = manageable.length > 0 && count === manageable.length;
+            selectAll.indeterminate = count > 0 && count < manageable.length;
+        }
+    }
+
+    function clearHostSelection() {
+        checkboxes.forEach(cb => { cb.checked = false; });
+        if (selectAll) {
+            selectAll.checked = false;
+            selectAll.indeterminate = false;
+        }
+        updateCount();
     }
 
     if (selectAll) {
@@ -713,22 +703,19 @@
         });
     }
 
-    checkboxes.forEach(cb => {
-        cb.addEventListener('change', updateCount);
-    });
+    checkboxes.forEach(cb => cb.addEventListener('change', updateCount));
 
     function openCreateHostModal() {
-        document.getElementById('create-host-modal').classList.remove('hidden');
+        AppUI.openDialog('create-host-modal');
     }
-
     function closeCreateHostModal() {
-        document.getElementById('create-host-modal').classList.add('hidden');
+        AppUI.closeDialog('create-host-modal');
     }
 
     function openAssignTagModal() {
-        let checked = Array.from(checkboxes).filter(cb => cb.checked).map(cb => cb.value);
+        const checked = getCheckedIds();
         if (checked.length === 0) {
-            alert('Пожалуйста, выберите хотя бы один хост из таблицы для назначения метки!');
+            AppUI.showToast('Выберите хотя бы один хост из таблицы', 'warning');
             return;
         }
         const container = document.getElementById('tag-batch-hidden-hosts');
@@ -740,17 +727,16 @@
             input.value = id;
             container.appendChild(input);
         });
-        document.getElementById('assign-tag-modal').classList.remove('hidden');
+        AppUI.openDialog('assign-tag-modal');
     }
-
     function closeAssignTagModal() {
-        document.getElementById('assign-tag-modal').classList.add('hidden');
+        AppUI.closeDialog('assign-tag-modal');
     }
 
     function openAssignCredModal() {
-        let checked = Array.from(checkboxes).filter(cb => cb.checked).map(cb => cb.value);
+        const checked = getCheckedIds();
         if (checked.length === 0) {
-            alert('Пожалуйста, выберите хотя бы один хост из таблицы для изменения профиля подключения!');
+            AppUI.showToast('Выберите хотя бы один хост из таблицы', 'warning');
             return;
         }
         const container = document.getElementById('cred-batch-hidden-hosts');
@@ -763,41 +749,28 @@
             container.appendChild(input);
         });
         const countDisplay = document.getElementById('cred-batch-count-display');
-        if (countDisplay) countDisplay.innerText = checked.length;
-        document.getElementById('assign-cred-modal').classList.remove('hidden');
+        if (countDisplay) countDisplay.textContent = checked.length;
+        AppUI.openDialog('assign-cred-modal');
     }
-
     function closeAssignCredModal() {
-        document.getElementById('assign-cred-modal').classList.add('hidden');
+        AppUI.closeDialog('assign-cred-modal');
     }
 
-    document.addEventListener('keydown', function(e) {
-        if (e.key === 'Escape') {
-            closeCreateHostModal();
-            closeAssignTagModal();
-            closeAssignCredModal();
-        }
-    });
-    document.getElementById('create-host-modal')?.addEventListener('click', function(e) {
-        if (e.target === this) closeCreateHostModal();
-    });
-    document.getElementById('assign-tag-modal')?.addEventListener('click', function(e) {
-        if (e.target === this) closeAssignTagModal();
-    });
-    document.getElementById('assign-cred-modal')?.addEventListener('click', function(e) {
-        if (e.target === this) closeAssignCredModal();
-    });
-
-    function submitBatchAction(type) {
-        let checked = Array.from(checkboxes).filter(cb => cb.checked).map(cb => cb.value);
+    async function submitBatchAction(type) {
+        const checked = getCheckedIds();
         if (checked.length === 0) {
-            alert('Пожалуйста, выберите хотя бы один хост из таблицы!');
+            AppUI.showToast('Выберите хотя бы один хост из таблицы', 'warning');
             return;
         }
 
         const form = document.getElementById('batch-form');
         if (type === 'ping') {
-            if (!confirm(`Запустить быструю проверку SSH для ${checked.length} хостов?`)) return;
+            const ok = await AppUI.confirmAction({
+                title: 'Запустить SSH Ping?',
+                message: `Выполнить быструю проверку SSH для ${checked.length} выбранных хостов?`,
+                confirmText: 'Запустить'
+            });
+            if (!ok) return;
             form.action = "{{ url_for('run_ping_batch') }}";
             form.submit();
         } else if (type === 'ansible_init') {
@@ -809,7 +782,13 @@
             form.method = "POST";
             form.submit();
         } else if (type === 'ignore') {
-            if (!confirm(`Пометить ${checked.length} выбранных хостов как игнорируемое оборудование? Они будут скрыты из обычных проверок SSH.`)) return;
+            const ok = await AppUI.confirmAction({
+                title: 'Переместить в оборудование?',
+                message: `Пометить ${checked.length} выбранных хостов как игнорируемое оборудование? Они будут исключены из обычных проверок SSH.`,
+                confirmText: 'Переместить',
+                danger: true
+            });
+            if (!ok) return;
             form.action = "{{ url_for('toggle_ignore_hosts') }}";
             const actionInput = document.createElement('input');
             actionInput.type = 'hidden';
@@ -819,7 +798,12 @@
             form.method = "POST";
             form.submit();
         } else if (type === 'unignore') {
-            if (!confirm(`Вернуть ${checked.length} выбранных хостов в активные серверы (снять статус оборудования)?`)) return;
+            const ok = await AppUI.confirmAction({
+                title: 'Вернуть в активные серверы?',
+                message: `Снять статус оборудования с ${checked.length} выбранных хостов и вернуть их в активные проверки?`,
+                confirmText: 'Вернуть'
+            });
+            if (!ok) return;
             form.action = "{{ url_for('toggle_ignore_hosts') }}";
             const actionInput = document.createElement('input');
             actionInput.type = 'hidden';
